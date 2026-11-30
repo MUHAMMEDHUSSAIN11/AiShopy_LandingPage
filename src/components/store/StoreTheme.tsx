@@ -2,9 +2,12 @@ import type { ReactNode } from 'react'
 import { StoreTemplateProvider } from '@/contexts/StoreTemplateContext'
 import { getTemplateId, getThemeStyle, getThemeSurface } from '@/lib/store-theme'
 import type { ThemeConfig } from '@/types/store'
+import StoreWhatsAppButton from '@/components/store/StoreWhatsAppButton'
 
 type StoreThemeProps = {
   themeConfig?: ThemeConfig | null
+  storeName?: string
+  customerWhatsapp?: string | null
   children: ReactNode
 }
 
@@ -13,7 +16,12 @@ type StoreThemeProps = {
  * colors as CSS variable overrides via inline style, so every store-*
  * Tailwind token underneath resolves per-store with no client-side flash.
  */
-export default function StoreTheme({ themeConfig, children }: StoreThemeProps) {
+export default function StoreTheme({
+  themeConfig,
+  storeName,
+  customerWhatsapp,
+  children,
+}: StoreThemeProps) {
   const template = getTemplateId(themeConfig)
   const surface = getThemeSurface(themeConfig)
 
@@ -25,6 +33,7 @@ export default function StoreTheme({ themeConfig, children }: StoreThemeProps) {
       style={getThemeStyle(themeConfig)}
     >
       <StoreTemplateProvider template={template}>{children}</StoreTemplateProvider>
+      <StoreWhatsAppButton storeName={storeName} customerWhatsapp={customerWhatsapp} />
     </div>
   )
 }

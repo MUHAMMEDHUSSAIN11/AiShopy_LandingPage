@@ -55,6 +55,8 @@ export interface Store {
   themeConfig?: ThemeConfig
   /** Live storefront origin: active custom domain, otherwise the subdomain. */
   publicUrl?: string
+  /** Digits-only customer chat number from shop policies. Absent when the button should stay hidden. */
+  customerWhatsapp?: string
 }
 
 export const PAYMENT_METHOD_LABELS: Record<string, string> = {

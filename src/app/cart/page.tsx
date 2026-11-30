@@ -34,7 +34,11 @@ export default async function CartPage() {
 
     return (
 
-      <StoreTheme themeConfig={store.themeConfig}>
+      <StoreTheme
+        themeConfig={store.themeConfig}
+        storeName={store.name}
+        customerWhatsapp={store.customerWhatsapp}
+      >
 
         <Cart store={store} />
 
