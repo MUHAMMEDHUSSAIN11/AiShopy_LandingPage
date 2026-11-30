@@ -44,7 +44,11 @@ export default async function OrderSuccessPage({ searchParams }: OrderSuccessPag
 
     return (
 
-      <StoreTheme themeConfig={store.themeConfig}>
+      <StoreTheme
+        themeConfig={store.themeConfig}
+        storeName={store.name}
+        customerWhatsapp={store.customerWhatsapp}
+      >
 
         <OrderSuccess store={store} orderId={orderId} />
 

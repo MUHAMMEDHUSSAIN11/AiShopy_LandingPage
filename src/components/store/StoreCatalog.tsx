@@ -21,7 +21,11 @@ export default async function StoreCatalog({ storeSlug }: StoreCatalogProps) {
     const CatalogTemplate = getCatalogTemplate(store.themeConfig?.template)
 
     return (
-      <StoreTheme themeConfig={store.themeConfig}>
+      <StoreTheme
+        themeConfig={store.themeConfig}
+        storeName={store.name}
+        customerWhatsapp={store.customerWhatsapp}
+      >
         <CatalogTemplate
           storeSlug={storeSlug}
           store={store}

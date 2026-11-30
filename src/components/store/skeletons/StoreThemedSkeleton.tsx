@@ -16,7 +16,11 @@ export default async function StoreThemedSkeleton({ children }: StoreThemedSkele
   try {
     const store = await getStoreBySlug(storeSlug)
     return (
-      <StoreTheme themeConfig={store.themeConfig}>
+      <StoreTheme
+        themeConfig={store.themeConfig}
+        storeName={store.name}
+        customerWhatsapp={store.customerWhatsapp}
+      >
         <div className="min-h-screen bg-store-bg-shell">{children}</div>
       </StoreTheme>
     )

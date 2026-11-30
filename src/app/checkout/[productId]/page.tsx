@@ -46,7 +46,11 @@ export default async function CheckoutPage({ params, searchParams }: CheckoutPag
 
     if (!inStock) {
       return (
-        <StoreTheme themeConfig={store.themeConfig}>
+        <StoreTheme
+          themeConfig={store.themeConfig}
+          storeName={store.name}
+          customerWhatsapp={store.customerWhatsapp}
+        >
           <div className="flex min-h-screen items-center justify-center bg-store-bg-shell px-4">
             <ErrorMessage
               title="Out of stock"
@@ -66,7 +70,11 @@ export default async function CheckoutPage({ params, searchParams }: CheckoutPag
     }
 
     return (
-      <StoreTheme themeConfig={store.themeConfig}>
+      <StoreTheme
+        themeConfig={store.themeConfig}
+        storeName={store.name}
+        customerWhatsapp={store.customerWhatsapp}
+      >
         <div className="min-h-screen bg-store-bg-shell">
           <header className="border-b border-gray-100 bg-store-bg">
             <div className="mx-auto max-w-3xl px-4 py-4 sm:px-6">

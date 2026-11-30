@@ -36,6 +36,7 @@ const apiStoreSchema = z
     banner_url: z.string().nullable().optional(),
     payment_methods: z.record(apiPaymentMethodSchema).optional(),
     theme_config: z.unknown().optional(),
+    customer_whatsapp: z.string().nullable().optional(),
   })
   .passthrough()
 
@@ -273,6 +274,11 @@ function mapPaymentMethods(
   )
 }
 
+function mapCustomerWhatsapp(value: string | null | undefined): string | undefined {
+  const digits = (value ?? '').replace(/\D/g, '')
+  return /^\d{8,15}$/.test(digits) ? digits : undefined
+}
+
 function mapStore(apiStore: z.infer<typeof apiStoreSchema>, publicUrl?: string | null): Store {
   const origin = publicUrl?.trim().replace(/\/$/, '')
   return {
@@ -285,6 +291,7 @@ function mapStore(apiStore: z.infer<typeof apiStoreSchema>, publicUrl?: string |
     paymentMethods: mapPaymentMethods(apiStore.payment_methods),
     themeConfig: parseThemeConfig(apiStore.theme_config),
     publicUrl: origin || undefined,
+    customerWhatsapp: mapCustomerWhatsapp(apiStore.customer_whatsapp),
   }
 }
 

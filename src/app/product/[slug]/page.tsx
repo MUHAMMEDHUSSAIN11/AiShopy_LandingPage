@@ -59,7 +59,11 @@ export default async function ProductPage({ params, searchParams }: ProductPageP
     const ProductView = getTemplatePack(store.themeConfig?.template).ProductDetail
 
     return (
-      <StoreTheme themeConfig={store.themeConfig}>
+      <StoreTheme
+        themeConfig={store.themeConfig}
+        storeName={store.name}
+        customerWhatsapp={store.customerWhatsapp}
+      >
         <ProductView
           store={store}
           product={product}

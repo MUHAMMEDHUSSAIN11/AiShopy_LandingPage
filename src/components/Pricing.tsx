@@ -40,6 +40,11 @@ export default function Pricing() {
 
                 <div>
                   <h3 className="text-xl font-bold text-brand-dark">{plan.name}</h3>
+                  {plan.id === 'business' ? (
+                    <span className="mt-3 inline-flex rounded-full bg-brand-green/15 px-2.5 py-1 text-[10px] font-bold uppercase tracking-widest text-brand-green">
+                      14-day free trial
+                    </span>
+                  ) : null}
                   <div className="mt-4 flex items-baseline gap-2">
                     <span className="text-4xl font-extrabold tracking-tight text-brand-dark">
                       {plan.price}

@@ -34,7 +34,11 @@ export default async function CheckoutPage() {
 
     return (
 
-      <StoreTheme themeConfig={store.themeConfig}>
+      <StoreTheme
+        themeConfig={store.themeConfig}
+        storeName={store.name}
+        customerWhatsapp={store.customerWhatsapp}
+      >
 
         <Checkout store={store} />
 
