@@ -4,7 +4,7 @@ import { CONTACT_EMAIL, COMPANY_NAME } from '@/lib/constants'
 export const privacyContent: LegalDocumentContent = {
   title: 'Privacy Policy',
   subtitle: 'How AiShopy handles your information',
-  lastUpdated: 'September 18, 2026',
+  lastUpdated: 'December 4, 2026',
   summary:
     'AiShopy helps merchants run a store and WhatsApp inbox. We collect account, store, product, order, and WhatsApp message data to provide the app. We use providers like Meta (WhatsApp), Supabase, and cloud hosting. Chat Boat uses third-party AI (OpenAI and/or TokenBee) only with your consent. We do not sell your data. You can delete your account in the app or contact aishopyapp@gmail.com.',
   sections: [
@@ -88,6 +88,7 @@ export const privacyContent: LegalDocumentContent = {
             'IP address and general log data (e.g. API requests, errors, timestamps)',
             'Information needed to maintain security, prevent abuse, and improve reliability',
             'On the public marketing website, Microsoft Clarity (session analytics) and Meta Pixel (ad measurement and optimization)',
+            'In the mobile app, Meta app events (install, sign-up, trial, and subscription payment) and, if you allow it, the advertising identifier, used to measure ads',
           ],
         },
         {
@@ -143,6 +144,7 @@ export const privacyContent: LegalDocumentContent = {
           ],
           bullets: [
             'Meta / WhatsApp — to connect your WhatsApp Business account, send/receive messages, and sync data allowed by Meta’s products and your permissions',
+            'Meta app events — to measure ads that lead to the AiShopy mobile app (installs, sign-ups, trials, and subscription payments)',
             'Cloud hosting (e.g. Railway) — to run our application servers',
             'Database and authentication (e.g. Supabase) — to store data and manage sign-in',
             'Storage — for product images and uploaded files',
