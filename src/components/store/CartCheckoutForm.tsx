@@ -29,6 +29,7 @@ export default function CartCheckoutForm({ store, previewMode, layout: layoutPro
     price: item.price,
     quantity: item.quantity,
     imageUrl: item.imageUrl || undefined,
+    customerPhotoCount: item.customerPhotoCount ?? 0,
   }))
 
   return (

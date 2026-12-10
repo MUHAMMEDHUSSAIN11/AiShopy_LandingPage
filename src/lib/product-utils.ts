@@ -159,6 +159,7 @@ export function buildCartLineFromProduct(product: Product, variant?: ProductVari
     price,
     imageUrl: images[0] ?? '',
     markAsNonInventory,
+    customerPhotoCount: product.customerPhotoCount ?? 0,
     maxQuantity,
   }
 }

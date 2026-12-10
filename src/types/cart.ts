@@ -10,6 +10,7 @@ export interface CartItem {
   quantity: number
   markAsNonInventory: boolean
   maxQuantity?: number
+  customerPhotoCount?: number
 }
 
 export function buildCartItemId(productId: string, variantId?: string): string {

@@ -20,6 +20,7 @@ export default function CheckoutForm({ store, product, selectedVariant }: Checko
     price: getDisplayPrice(product, selectedVariant),
     quantity: 1,
     imageUrl: getProductImages(product, selectedVariant)[0],
+    customerPhotoCount: product.customerPhotoCount ?? 0,
   }
 
   return <CheckoutExperience store={store} items={[lineItem]} />

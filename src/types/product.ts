@@ -30,5 +30,7 @@ export interface Product {
   categoryId: string
   categoryName: string
   imageUrls: string[]
+  /** Photos the customer must upload per unit. 0 means the product orders as usual. */
+  customerPhotoCount?: number
   variants: ProductVariant[]
 }
