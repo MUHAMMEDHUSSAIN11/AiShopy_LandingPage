@@ -49,6 +49,96 @@ function isPrintPhoto(file: File): boolean {
   return name.endsWith('.jpg') || name.endsWith('.jpeg') || name.endsWith('.png')
 }
 
+type PickedFramePhoto = {
+  file: File
+  previewUrl: string
+}
+
+function takePrintPhotos(
+  files: File[],
+  room: number,
+): { kept: PickedFramePhoto[]; error: string | null } {
+  const kept: PickedFramePhoto[] = []
+  let error: string | null = null
+  for (const file of files) {
+    if (kept.length >= room) break
+    if (!isPrintPhoto(file)) {
+      error = 'Photos must be JPEG or PNG.'
+      continue
+    }
+    if (file.size > MAX_CUSTOMER_PHOTO_BYTES) {
+      error = 'Each photo must be 15MB or smaller.'
+      continue
+    }
+    kept.push({ file, previewUrl: URL.createObjectURL(file) })
+  }
+  return { kept, error }
+}
+
+function FramePhotoTiles({
+  needed,
+  photos,
+  onAdd,
+  onRemove,
+}: {
+  needed: number
+  photos: PickedFramePhoto[]
+  onAdd: (files: File[]) => void
+  onRemove: (index: number) => void
+}) {
+  const inputRef = useRef<HTMLInputElement>(null)
+  const filled = photos.length
+
+  return (
+    <div className="space-y-2">
+      <p className="text-xs text-store-muted">
+        {filled} of {needed} added. JPEG or PNG, up to 15MB.
+      </p>
+      <div className="flex gap-2.5 overflow-x-auto pb-1">
+        {filled < needed ? (
+          <button
+            type="button"
+            onClick={() => inputRef.current?.click()}
+            className="flex h-[88px] w-[88px] shrink-0 flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-store-text bg-white"
+          >
+            <span className="text-2xl font-semibold leading-none text-store-primary">+</span>
+            <span className="text-xs font-semibold text-store-text">Add</span>
+          </button>
+        ) : null}
+        {photos.map((photo, index) => (
+          <div key={photo.previewUrl} className="relative h-[88px] w-[88px] shrink-0">
+            <div className="h-[88px] w-[88px] overflow-hidden rounded-xl border border-store-border bg-white">
+              {/* Blob previews are local files, not remote images. */}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={photo.previewUrl} alt="" className="h-full w-full object-contain" />
+            </div>
+            <button
+              type="button"
+              aria-label={`Remove photo ${index + 1}`}
+              onClick={() => onRemove(index)}
+              className="absolute right-1 top-1 z-10 flex h-6 w-6 items-center justify-center rounded-full bg-white text-[12px] font-bold text-[#EF4444] shadow"
+            >
+              ✕
+            </button>
+          </div>
+        ))}
+      </div>
+      <input
+        ref={inputRef}
+        type="file"
+        accept="image/jpeg,image/png,.jpg,.jpeg,.png"
+        multiple
+        className="hidden"
+        onChange={(event) => {
+          const files = Array.from(event.target.files ?? [])
+          event.target.value = ''
+          if (files.length > 0) onAdd(files)
+        }}
+      />
+    </div>
+  )
+}
+
 export type CheckoutLineItem = {
   productId: string
   variantId?: string
@@ -157,7 +247,9 @@ export default function CheckoutExperience({
   const [proofPreview, setProofPreview] = useState('')
   const [proofUploading, setProofUploading] = useState(false)
   const [proofError, setProofError] = useState('')
-  const [framePhotos, setFramePhotos] = useState<Record<string, Array<File | null>>>({})
+  const [framePhotos, setFramePhotos] = useState<Record<string, PickedFramePhoto[]>>({})
+  const framePhotosRef = useRef(framePhotos)
+  framePhotosRef.current = framePhotos
   const [frameNotes, setFrameNotes] = useState<Record<string, string>>({})
   const [frameError, setFrameError] = useState('')
   const proofInputRef = useRef<HTMLInputElement>(null)
@@ -170,34 +262,50 @@ export default function CheckoutExperience({
 
   useEffect(() => {
     setFramePhotos((prev) => {
-      const next: Record<string, Array<File | null>> = {}
+      const next: Record<string, PickedFramePhoto[]> = {}
       for (const item of items) {
         const needed = requiredFramePhotos(item)
         if (needed <= 0) continue
         const key = frameLineKey(item)
         const current = prev[key] ?? []
-        next[key] = Array.from({ length: needed }, (_, index) => current[index] ?? null)
+        next[key] = current.slice(0, needed)
       }
       const prevKeys = Object.keys(prev)
       const nextKeys = Object.keys(next)
-      if (prevKeys.length !== nextKeys.length) return next
-      for (const key of nextKeys) {
+      const same =
+        prevKeys.length === nextKeys.length &&
+        nextKeys.every((key) => {
+          const before = prev[key] ?? []
+          const after = next[key] ?? []
+          return before.length === after.length && after.every((photo, index) => photo === before[index])
+        })
+      if (same) return prev
+      for (const key of prevKeys) {
         const before = prev[key] ?? []
         const after = next[key] ?? []
-        if (before.length !== after.length) return next
-        if (after.some((file, index) => file !== before[index])) return next
+        for (const photo of before) {
+          if (!after.includes(photo)) URL.revokeObjectURL(photo.previewUrl)
+        }
       }
-      return prev
+      return next
     })
   }, [frameSignature, items])
+
+  useEffect(() => {
+    return () => {
+      for (const photos of Object.values(framePhotosRef.current)) {
+        for (const photo of photos) URL.revokeObjectURL(photo.previewUrl)
+      }
+    }
+  }, [])
 
   const framesReady = items.every((item) => {
     const needed = requiredFramePhotos(item)
     if (needed <= 0) return true
     const key = frameLineKey(item)
-    const slots = framePhotos[key] ?? []
+    const photos = framePhotos[key] ?? []
     const note = frameNotes[key] ?? ''
-    return slots.length === needed && slots.every((file) => file != null) && note.trim().length <= 500
+    return photos.length === needed && note.trim().length <= 500
   })
 
   const isUpi = paymentMethod === 'upi'
@@ -407,12 +515,13 @@ export default function CheckoutExperience({
         let customerNote: string | undefined
         if (needed > 0 && !previewMode) {
           setProcessingLabel('Uploading photos…')
+          const photos = framePhotos[key] ?? []
+          if (photos.length !== needed) {
+            throw new Error('Add every required photo before placing the order.')
+          }
           customerPhotoUrls = []
-          for (const file of framePhotos[key] ?? []) {
-            if (!file) {
-              throw new Error('Add every required photo before placing the order.')
-            }
-            customerPhotoUrls.push(await uploadCustomerPhoto(store.slug, file))
+          for (const photo of photos) {
+            customerPhotoUrls.push(await uploadCustomerPhoto(store.slug, photo.file))
           }
           const note = (frameNotes[key] ?? '').trim()
           if (note) customerNote = note
@@ -713,7 +822,7 @@ export default function CheckoutExperience({
                 const needed = requiredFramePhotos(item)
                 if (needed <= 0) return null
                 const key = frameLineKey(item)
-                const slots = framePhotos[key] ?? []
+                const photos = framePhotos[key] ?? []
                 return (
                   <div key={key} className="space-y-3 rounded-xl border border-store-border bg-store-bg p-4">
                     <p className="text-sm font-medium text-store-text">
@@ -721,41 +830,32 @@ export default function CheckoutExperience({
                       {item.variantName ? ` — ${item.variantName}` : ''} · {needed} photo
                       {needed === 1 ? '' : 's'}
                     </p>
-                    {Array.from({ length: needed }, (_, index) => (
-                      <label key={index} className="block text-sm text-store-text">
-                        Photo {index + 1}
-                        <input
-                          type="file"
-                          accept="image/jpeg,image/png,.jpg,.jpeg,.png"
-                          className="mt-1 block w-full text-sm text-store-muted"
-                          onChange={(event) => {
-                            const file = event.target.files?.[0]
-                            event.target.value = ''
-                            if (!file) return
-                            if (!isPrintPhoto(file)) {
-                              setFrameError('Photos must be JPEG or PNG.')
-                              return
-                            }
-                            if (file.size > MAX_CUSTOMER_PHOTO_BYTES) {
-                              setFrameError('Each photo must be 15MB or smaller.')
-                              return
-                            }
-                            setFrameError('')
-                            setFramePhotos((prev) => {
-                              const current = prev[key] ?? Array.from({ length: needed }, () => null)
-                              const next = [...current]
-                              next[index] = file
-                              return { ...prev, [key]: next }
-                            })
-                          }}
-                        />
-                        {slots[index] ? (
-                          <span className="mt-1 block text-xs text-store-muted">{slots[index]?.name}</span>
-                        ) : (
-                          <span className="mt-1 block text-xs text-store-muted">JPEG or PNG, up to 15MB</span>
-                        )}
-                      </label>
-                    ))}
+                    <FramePhotoTiles
+                      needed={needed}
+                      photos={photos}
+                      onAdd={(files) => {
+                        const room = Math.max(0, needed - (framePhotos[key] ?? []).length)
+                        const { kept, error } = takePrintPhotos(files, room)
+                        if (error) setFrameError(error)
+                        else if (kept.length > 0) setFrameError('')
+                        if (kept.length === 0) return
+                        setFramePhotos((prev) => {
+                          const current = prev[key] ?? []
+                          const space = Math.max(0, needed - current.length)
+                          const accepted = kept.slice(0, space)
+                          for (const extra of kept.slice(space)) URL.revokeObjectURL(extra.previewUrl)
+                          return { ...prev, [key]: [...current, ...accepted] }
+                        })
+                      }}
+                      onRemove={(index) => {
+                        setFramePhotos((prev) => {
+                          const current = prev[key] ?? []
+                          const removed = current[index]
+                          if (removed) URL.revokeObjectURL(removed.previewUrl)
+                          return { ...prev, [key]: current.filter((_, photoIndex) => photoIndex !== index) }
+                        })
+                      }}
+                    />
                     <label className="block text-sm text-store-text">
                       Note for this frame
                       <textarea
