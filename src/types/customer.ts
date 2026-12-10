@@ -18,6 +18,8 @@ export interface CartOrderItem {
   productId: string
   variantId?: string
   quantity: number
+  customerPhotoUrls?: string[]
+  customerNote?: string
 }
 
 export interface OrderCreateRequest {

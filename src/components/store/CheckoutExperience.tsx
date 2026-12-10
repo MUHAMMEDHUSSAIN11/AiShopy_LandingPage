@@ -10,6 +10,7 @@ import { useStoreTemplate } from '@/contexts/StoreTemplateContext'
 import {
   createCartOrder,
   lookupCustomerByPhone,
+  uploadCustomerPhoto,
   uploadPaymentProof,
   verifyRazorpayPayment,
 } from '@/lib/customer'
@@ -29,6 +30,24 @@ import { getEnabledPaymentMethods, getStoreUpiDetails, type Store } from '@/type
 import type { StoreTemplateId } from '@/types/store'
 
 const MAX_PROOF_SIZE_BYTES = 5 * 1024 * 1024 // 5MB, matches the upload API limit.
+const MAX_CUSTOMER_PHOTO_BYTES = 15 * 1024 * 1024
+
+function frameLineKey(item: { productId: string; variantId?: string }): string {
+  return item.variantId ? `${item.productId}:${item.variantId}` : item.productId
+}
+
+function requiredFramePhotos(item: { customerPhotoCount?: number; quantity: number }): number {
+  const perUnit = item.customerPhotoCount ?? 0
+  if (perUnit <= 0) return 0
+  return perUnit * item.quantity
+}
+
+function isPrintPhoto(file: File): boolean {
+  const type = file.type.toLowerCase()
+  if (type === 'image/jpeg' || type === 'image/jpg' || type === 'image/png') return true
+  const name = file.name.toLowerCase()
+  return name.endsWith('.jpg') || name.endsWith('.jpeg') || name.endsWith('.png')
+}
 
 export type CheckoutLineItem = {
   productId: string
@@ -38,6 +57,7 @@ export type CheckoutLineItem = {
   price: number
   quantity: number
   imageUrl?: string
+  customerPhotoCount?: number
 }
 
 type CheckoutExperienceProps = {
@@ -137,9 +157,48 @@ export default function CheckoutExperience({
   const [proofPreview, setProofPreview] = useState('')
   const [proofUploading, setProofUploading] = useState(false)
   const [proofError, setProofError] = useState('')
+  const [framePhotos, setFramePhotos] = useState<Record<string, Array<File | null>>>({})
+  const [frameNotes, setFrameNotes] = useState<Record<string, string>>({})
+  const [frameError, setFrameError] = useState('')
   const proofInputRef = useRef<HTMLInputElement>(null)
   const checkoutPanelRef = useRef<HTMLDivElement>(null)
   const [portalReady, setPortalReady] = useState(false)
+
+  const frameSignature = items
+    .map((item) => `${frameLineKey(item)}:${requiredFramePhotos(item)}`)
+    .join('|')
+
+  useEffect(() => {
+    setFramePhotos((prev) => {
+      const next: Record<string, Array<File | null>> = {}
+      for (const item of items) {
+        const needed = requiredFramePhotos(item)
+        if (needed <= 0) continue
+        const key = frameLineKey(item)
+        const current = prev[key] ?? []
+        next[key] = Array.from({ length: needed }, (_, index) => current[index] ?? null)
+      }
+      const prevKeys = Object.keys(prev)
+      const nextKeys = Object.keys(next)
+      if (prevKeys.length !== nextKeys.length) return next
+      for (const key of nextKeys) {
+        const before = prev[key] ?? []
+        const after = next[key] ?? []
+        if (before.length !== after.length) return next
+        if (after.some((file, index) => file !== before[index])) return next
+      }
+      return prev
+    })
+  }, [frameSignature, items])
+
+  const framesReady = items.every((item) => {
+    const needed = requiredFramePhotos(item)
+    if (needed <= 0) return true
+    const key = frameLineKey(item)
+    const slots = framePhotos[key] ?? []
+    const note = frameNotes[key] ?? ''
+    return slots.length === needed && slots.every((file) => file != null) && note.trim().length <= 500
+  })
 
   const isUpi = paymentMethod === 'upi'
   const totalPrice = items.reduce((sum, item) => sum + item.price * item.quantity, 0)
@@ -326,6 +385,12 @@ export default function CheckoutExperience({
       }
     }
 
+    if (!framesReady) {
+      setFrameError('Add every required photo before placing the order.')
+      setSubmitError('Photos are required for this order.')
+      return
+    }
+
     setLoading(true)
     setProcessingLabel('Creating order…')
     try {
@@ -334,12 +399,35 @@ export default function CheckoutExperience({
         return
       }
 
-      const response = await createCartOrder(store.slug, {
-        items: items.map((item) => ({
+      const orderItems = []
+      for (const item of items) {
+        const needed = requiredFramePhotos(item)
+        const key = frameLineKey(item)
+        let customerPhotoUrls: string[] | undefined
+        let customerNote: string | undefined
+        if (needed > 0 && !previewMode) {
+          setProcessingLabel('Uploading photos…')
+          customerPhotoUrls = []
+          for (const file of framePhotos[key] ?? []) {
+            if (!file) {
+              throw new Error('Add every required photo before placing the order.')
+            }
+            customerPhotoUrls.push(await uploadCustomerPhoto(store.slug, file))
+          }
+          const note = (frameNotes[key] ?? '').trim()
+          if (note) customerNote = note
+        }
+        orderItems.push({
           productId: item.productId,
           variantId: item.variantId,
           quantity: item.quantity,
-        })),
+          customerPhotoUrls,
+          customerNote,
+        })
+      }
+
+      const response = await createCartOrder(store.slug, {
+        items: orderItems,
         shippingAddress: result.data,
         paymentMethod,
         paymentProofUrl: isUpi ? proofUrl : undefined,
@@ -618,6 +706,76 @@ export default function CheckoutExperience({
             </div>
           </div>
 
+          {items.some((item) => requiredFramePhotos(item) > 0) ? (
+            <div className="space-y-4">
+              <p className="text-sm font-semibold text-store-text">Photos for your frame</p>
+              {items.map((item) => {
+                const needed = requiredFramePhotos(item)
+                if (needed <= 0) return null
+                const key = frameLineKey(item)
+                const slots = framePhotos[key] ?? []
+                return (
+                  <div key={key} className="space-y-3 rounded-xl border border-store-border bg-store-bg p-4">
+                    <p className="text-sm font-medium text-store-text">
+                      {item.name}
+                      {item.variantName ? ` — ${item.variantName}` : ''} · {needed} photo
+                      {needed === 1 ? '' : 's'}
+                    </p>
+                    {Array.from({ length: needed }, (_, index) => (
+                      <label key={index} className="block text-sm text-store-text">
+                        Photo {index + 1}
+                        <input
+                          type="file"
+                          accept="image/jpeg,image/png,.jpg,.jpeg,.png"
+                          className="mt-1 block w-full text-sm text-store-muted"
+                          onChange={(event) => {
+                            const file = event.target.files?.[0]
+                            event.target.value = ''
+                            if (!file) return
+                            if (!isPrintPhoto(file)) {
+                              setFrameError('Photos must be JPEG or PNG.')
+                              return
+                            }
+                            if (file.size > MAX_CUSTOMER_PHOTO_BYTES) {
+                              setFrameError('Each photo must be 15MB or smaller.')
+                              return
+                            }
+                            setFrameError('')
+                            setFramePhotos((prev) => {
+                              const current = prev[key] ?? Array.from({ length: needed }, () => null)
+                              const next = [...current]
+                              next[index] = file
+                              return { ...prev, [key]: next }
+                            })
+                          }}
+                        />
+                        {slots[index] ? (
+                          <span className="mt-1 block text-xs text-store-muted">{slots[index]?.name}</span>
+                        ) : (
+                          <span className="mt-1 block text-xs text-store-muted">JPEG or PNG, up to 15MB</span>
+                        )}
+                      </label>
+                    ))}
+                    <label className="block text-sm text-store-text">
+                      Note for this frame
+                      <textarea
+                        value={frameNotes[key] ?? ''}
+                        maxLength={500}
+                        rows={3}
+                        placeholder="Optional. For example: the photo is dark, please edit it before framing."
+                        className={`mt-1 w-full rounded-lg border px-3 py-2 text-sm ${inputBaseClass}`}
+                        onChange={(event) => {
+                          setFrameNotes((prev) => ({ ...prev, [key]: event.target.value }))
+                        }}
+                      />
+                    </label>
+                  </div>
+                )
+              })}
+              {frameError ? <p className="text-xs text-red-500">{frameError}</p> : null}
+            </div>
+          ) : null}
+
           <div className="space-y-2">
             <p className="text-sm font-semibold text-store-text">Payment method</p>
             <div className="space-y-2">
@@ -773,7 +931,7 @@ export default function CheckoutExperience({
 
           <button
             type="submit"
-            disabled={loading || proofUploading}
+            disabled={loading || proofUploading || !framesReady}
             className={`w-full ${buttonRound} bg-store-primary py-3.5 text-sm font-semibold text-white hover:bg-store-primary-hover disabled:opacity-60`}
           >
             {loading

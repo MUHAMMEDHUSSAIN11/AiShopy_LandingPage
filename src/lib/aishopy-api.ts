@@ -149,6 +149,7 @@ const apiProductSchema = z
     soldout: z.boolean().optional(),
     sold_out: z.boolean().optional(),
     mark_as_non_inventory: z.boolean().optional(),
+    customer_photo_count: numericSchema.optional(),
     variants: z.array(apiVariantSchema).optional().default([]),
   })
   .passthrough()
@@ -425,6 +426,7 @@ function mapProduct(
     categoryId,
     categoryName,
     imageUrls: resolveImageUrls(apiProduct),
+    customerPhotoCount: Math.max(0, Math.min(6, Math.round(apiProduct.customer_photo_count ?? 0))),
     variants,
   }
 

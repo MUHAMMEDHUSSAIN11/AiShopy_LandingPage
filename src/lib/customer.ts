@@ -81,6 +81,37 @@ export async function lookupCustomerByPhone(
   }
 }
 
+export async function uploadCustomerPhoto(storeSlug: string, file: File): Promise<string> {
+  const formData = new FormData()
+  formData.append('photo', file)
+
+  let response: Response
+  try {
+    response = await fetch(`${AISHOPY_API_URL}/api/public/uploads/customer-photo`, {
+      method: 'POST',
+      headers: { 'X-Store-Slug': storeSlug },
+      body: formData,
+    })
+  } catch {
+    throw new Error('Could not upload the photo. Please check your connection and try again.')
+  }
+
+  const body = (await response.json().catch(() => null)) as Record<string, unknown> | null
+
+  if (!response.ok || (body && 'error' in body)) {
+    throw new Error(readErrorMessage(body, 'Failed to upload photo. Please try again.'))
+  }
+
+  const data = ((body?.data as Record<string, unknown>) ?? body ?? {}) as Record<string, unknown>
+  const url = typeof data.url === 'string' ? data.url : undefined
+
+  if (!url) {
+    throw new Error('Upload succeeded but no image URL was returned.')
+  }
+
+  return url
+}
+
 export async function uploadPaymentProof(storeSlug: string, file: File): Promise<string> {
   const formData = new FormData()
   formData.append('image', file)
@@ -134,6 +165,8 @@ export async function createCartOrder(
         product_id: item.productId,
         quantity: item.quantity,
         variant_id: item.variantId,
+        ...(item.customerPhotoUrls?.length ? { customer_photo_urls: item.customerPhotoUrls } : {}),
+        ...(item.customerNote ? { customer_note: item.customerNote } : {}),
       })),
       payment_method: payload.paymentMethod,
       ...(payload.paymentProofUrl ? { payment_proof_url: payload.paymentProofUrl } : {}),
