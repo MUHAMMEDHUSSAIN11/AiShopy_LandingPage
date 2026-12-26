@@ -61,7 +61,7 @@ const jsonLd = {
       '@id': `${AISHOPY_SITE_ORIGIN}/#howto`,
       name: 'How to sell on WhatsApp and Instagram with AiShopy',
       description:
-        'Five simple steps to turn your social chats into a thriving sales channel.',
+        'Three steps to turn your WhatsApp and Instagram chats into sales.',
       step: steps.map((step, index) => ({
         '@type': 'HowToStep' as const,
         position: index + 1,

@@ -19,7 +19,14 @@ import {
   loadRazorpayScript,
   type RazorpayHandlerResponse,
 } from '@/lib/razorpay'
-import { checkoutSchema, phoneSchema, type CheckoutFormData } from '@/lib/checkout-schema'
+import {
+  checkoutSchema,
+  localDeliveryCheckoutSchema,
+  phoneSchema,
+  pickupCheckoutSchema,
+  type CheckoutFormData,
+} from '@/lib/checkout-schema'
+import { MapPinPicker } from '@/components/store/MapPinPicker'
 import { readChatConversationId } from '@/lib/chat-attribution'
 import { formatPrice } from '@/lib/format'
 import { getTemplateId, getThemeStyle, getThemeSurface } from '@/lib/store-theme'
@@ -231,6 +238,12 @@ export default function CheckoutExperience({
   const [phoneInput, setPhoneInput] = useState('')
   const [phoneError, setPhoneError] = useState('')
   const [form, setForm] = useState<CheckoutFormData>(emptyForm)
+  const extraFulfillment = Boolean(store.pickupEnabled || store.localDeliveryEnabled)
+  const [fulfillmentMode, setFulfillmentMode] = useState<'courier' | 'pickup' | 'local_delivery'>('courier')
+  const [landmark, setLandmark] = useState('')
+  const [whatsappNumber, setWhatsappNumber] = useState('')
+  const [pinLat, setPinLat] = useState<number | null>(null)
+  const [pinLng, setPinLng] = useState<number | null>(null)
   const [errors, setErrors] = useState<FormErrors>({})
   const [savedAddresses, setSavedAddresses] = useState<ShippingAddress[]>([])
   const [selectedAddressIndex, setSelectedAddressIndex] = useState<number | null>(null)
@@ -465,15 +478,65 @@ export default function CheckoutExperience({
     event.preventDefault()
     setSubmitError('')
 
-    const result = checkoutSchema.safeParse(form)
-    if (!result.success) {
-      const fieldErrors: FormErrors = {}
-      result.error.errors.forEach((err) => {
-        const field = err.path[0] as keyof CheckoutFormData
-        if (!fieldErrors[field]) fieldErrors[field] = err.message
+    let shippingAddress: ShippingAddress
+    if (fulfillmentMode === 'pickup') {
+      const result = pickupCheckoutSchema.safeParse(form)
+      if (!result.success) {
+        const fieldErrors: FormErrors = {}
+        result.error.errors.forEach((err) => {
+          const field = err.path[0] as keyof CheckoutFormData
+          if (!fieldErrors[field]) fieldErrors[field] = err.message
+        })
+        setErrors(fieldErrors)
+        return
+      }
+      shippingAddress = {
+        name: result.data.name,
+        phone_number: result.data.phone_number,
+        address: '',
+        city: '',
+        district: '',
+        state: '',
+        postcode: '',
+      }
+    } else if (fulfillmentMode === 'local_delivery') {
+      const result = localDeliveryCheckoutSchema.safeParse({
+        name: form.name,
+        phone_number: form.phone_number,
+        whatsapp_number: whatsappNumber || form.phone_number,
+        landmark,
+        lat: pinLat ?? undefined,
+        lng: pinLng ?? undefined,
       })
-      setErrors(fieldErrors)
-      return
+      if (!result.success) {
+        setSubmitError(result.error.errors[0]?.message ?? 'Enter local delivery details.')
+        return
+      }
+      shippingAddress = {
+        name: result.data.name,
+        phone_number: result.data.phone_number,
+        whatsapp_number: result.data.whatsapp_number,
+        landmark: result.data.landmark,
+        lat: result.data.lat,
+        lng: result.data.lng,
+        address: result.data.landmark,
+        city: '',
+        district: '',
+        state: '',
+        postcode: '',
+      }
+    } else {
+      const result = checkoutSchema.safeParse(form)
+      if (!result.success) {
+        const fieldErrors: FormErrors = {}
+        result.error.errors.forEach((err) => {
+          const field = err.path[0] as keyof CheckoutFormData
+          if (!fieldErrors[field]) fieldErrors[field] = err.message
+        })
+        setErrors(fieldErrors)
+        return
+      }
+      shippingAddress = result.data
     }
 
     if (!paymentMethod) {
@@ -537,8 +600,9 @@ export default function CheckoutExperience({
 
       const response = await createCartOrder(store.slug, {
         items: orderItems,
-        shippingAddress: result.data,
+        shippingAddress,
         paymentMethod,
+        fulfillmentType: extraFulfillment ? fulfillmentMode : undefined,
         paymentProofUrl: isUpi ? proofUrl : undefined,
         conversationId: readChatConversationId(),
       })
@@ -723,7 +787,13 @@ export default function CheckoutExperience({
         <form onSubmit={handleSubmit} className="w-full space-y-6">
           <div className="flex items-center justify-between gap-3">
             <div className="min-w-0">
-              <h2 className="text-lg font-bold text-store-text">Delivery details</h2>
+              <h2 className="text-lg font-bold text-store-text">
+                {fulfillmentMode === 'pickup'
+                  ? 'Pickup details'
+                  : fulfillmentMode === 'local_delivery'
+                    ? 'Local delivery details'
+                    : 'Delivery details'}
+              </h2>
               <p className="mt-1 text-sm text-store-muted">Phone: {form.phone_number}</p>
             </div>
             <button
@@ -735,7 +805,49 @@ export default function CheckoutExperience({
             </button>
           </div>
 
-          {savedAddresses.length > 0 ? (
+          {extraFulfillment ? (
+            <div className="grid gap-2 sm:grid-cols-3">
+              <button
+                type="button"
+                onClick={() => setFulfillmentMode('courier')}
+                className={`rounded-xl border px-3 py-2 text-sm font-semibold ${
+                  fulfillmentMode === 'courier'
+                    ? 'border-store-primary bg-store-primary text-white'
+                    : 'border-store-border text-store-text'
+                }`}
+              >
+                Delivery
+              </button>
+              {store.pickupEnabled ? (
+                <button
+                  type="button"
+                  onClick={() => setFulfillmentMode('pickup')}
+                  className={`rounded-xl border px-3 py-2 text-sm font-semibold ${
+                    fulfillmentMode === 'pickup'
+                      ? 'border-store-primary bg-store-primary text-white'
+                      : 'border-store-border text-store-text'
+                  }`}
+                >
+                  Pickup
+                </button>
+              ) : null}
+              {store.localDeliveryEnabled ? (
+                <button
+                  type="button"
+                  onClick={() => setFulfillmentMode('local_delivery')}
+                  className={`rounded-xl border px-3 py-2 text-sm font-semibold ${
+                    fulfillmentMode === 'local_delivery'
+                      ? 'border-store-primary bg-store-primary text-white'
+                      : 'border-store-border text-store-text'
+                  }`}
+                >
+                  Local delivery
+                </button>
+              ) : null}
+            </div>
+          ) : null}
+
+          {fulfillmentMode === 'courier' && savedAddresses.length > 0 ? (
             <button
               type="button"
               onClick={() => setAddressModalOpen(true)}
@@ -773,46 +885,83 @@ export default function CheckoutExperience({
               onChange={(v) => handleChange('phone_number', v.replace(/\D/g, '').slice(0, 10))}
               inputMode="numeric"
             />
-            <CheckoutField
-              id="address"
-              label="Address"
-              value={form.address}
-              error={errors.address}
-              onChange={(v) => handleChange('address', v)}
-            />
-            <div className="grid gap-4 sm:grid-cols-2">
-              <CheckoutField
-                id="city"
-                label="City"
-                value={form.city}
-                error={errors.city}
-                onChange={(v) => handleChange('city', v)}
-              />
-              <CheckoutField
-                id="district"
-                label="District"
-                value={form.district}
-                error={errors.district}
-                onChange={(v) => handleChange('district', v)}
-              />
-            </div>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <CheckoutField
-                id="state"
-                label="State"
-                value={form.state}
-                error={errors.state}
-                onChange={(v) => handleChange('state', v)}
-              />
-              <CheckoutField
-                id="postcode"
-                label="Postcode"
-                value={form.postcode}
-                error={errors.postcode}
-                onChange={(v) => handleChange('postcode', v.replace(/\D/g, '').slice(0, 6))}
-                inputMode="numeric"
-              />
-            </div>
+            {fulfillmentMode === 'courier' ? (
+              <>
+                <CheckoutField
+                  id="address"
+                  label="Address"
+                  value={form.address}
+                  error={errors.address}
+                  onChange={(v) => handleChange('address', v)}
+                />
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <CheckoutField
+                    id="city"
+                    label="City"
+                    value={form.city}
+                    error={errors.city}
+                    onChange={(v) => handleChange('city', v)}
+                  />
+                  <CheckoutField
+                    id="district"
+                    label="District"
+                    value={form.district}
+                    error={errors.district}
+                    onChange={(v) => handleChange('district', v)}
+                  />
+                </div>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <CheckoutField
+                    id="state"
+                    label="State"
+                    value={form.state}
+                    error={errors.state}
+                    onChange={(v) => handleChange('state', v)}
+                  />
+                  <CheckoutField
+                    id="postcode"
+                    label="Postcode"
+                    value={form.postcode}
+                    error={errors.postcode}
+                    onChange={(v) => handleChange('postcode', v.replace(/\D/g, '').slice(0, 6))}
+                    inputMode="numeric"
+                  />
+                </div>
+              </>
+            ) : null}
+
+            {fulfillmentMode === 'pickup' && store.pickupNote ? (
+              <p className="text-sm text-store-muted">{store.pickupNote}</p>
+            ) : null}
+
+            {fulfillmentMode === 'local_delivery' ? (
+              <>
+                <CheckoutField
+                  id="whatsapp_number"
+                  label="WhatsApp number"
+                  value={whatsappNumber || form.phone_number}
+                  onChange={(v) => setWhatsappNumber(v.replace(/\D/g, '').slice(0, 10))}
+                  inputMode="numeric"
+                />
+                <CheckoutField
+                  id="landmark"
+                  label="Landmark near house"
+                  value={landmark}
+                  onChange={setLandmark}
+                />
+                {store.localDeliveryNote ? (
+                  <p className="text-sm text-store-muted">{store.localDeliveryNote}</p>
+                ) : null}
+                <MapPinPicker
+                  lat={pinLat}
+                  lng={pinLng}
+                  onChange={(lat, lng) => {
+                    setPinLat(lat)
+                    setPinLng(lng)
+                  }}
+                />
+              </>
+            ) : null}
           </div>
 
           {items.some((item) => requiredFramePhotos(item) > 0) ? (

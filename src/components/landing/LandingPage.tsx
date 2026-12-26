@@ -1,42 +1,28 @@
 import Navbar from '@/components/Navbar'
 import Hero from '@/components/Hero'
-import SocialCommerce from '@/components/SocialCommerce'
-import StoreShowcase from '@/components/StoreShowcase'
-import HowItWorks from '@/components/HowItWorks'
-import Features from '@/components/Features'
+import ProductTour from '@/components/landing/ProductTour'
+import HowItWorks from '@/components/landing/HowItWorks'
+import FeatureRows from '@/components/landing/FeatureRows'
+import DemoSale from '@/components/landing/DemoSale'
 import Pricing from '@/components/Pricing'
 import Faq from '@/components/Faq'
-import MobileApp from '@/components/MobileApp'
-import UpcomingFeatures from '@/components/UpcomingFeatures'
-import Insights from '@/components/Insights'
-import BuiltFor from '@/components/BuiltFor'
-import WhyChoose from '@/components/WhyChoose'
-import Platform from '@/components/Platform'
 import CTA from '@/components/CTA'
-import ContactUs from '@/components/ContactUs'
 import Footer from '@/components/Footer'
 import WhatsAppChatButton from '@/components/landing/WhatsAppChatButton'
 
 export default function LandingPage() {
   return (
-    <div className="min-h-screen overflow-x-clip">
+    <div className="min-h-screen overflow-x-clip bg-white">
       <Navbar />
       <main>
         <Hero />
-        <SocialCommerce />
-        <StoreShowcase />
+        <ProductTour />
         <HowItWorks />
-        <Features />
+        <FeatureRows />
+        <DemoSale />
         <Pricing />
         <Faq />
-        <MobileApp />
-        <UpcomingFeatures />
-        <Insights />
-        <BuiltFor />
-        <WhyChoose />
-        <Platform />
         <CTA />
-        <ContactUs />
       </main>
       <Footer />
       <WhatsAppChatButton />
