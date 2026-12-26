@@ -6,6 +6,10 @@ export interface ShippingAddress {
   district: string
   state: string
   postcode: string
+  whatsapp_number?: string
+  landmark?: string
+  lat?: number
+  lng?: number
 }
 
 export interface CustomerByPhoneResponse {

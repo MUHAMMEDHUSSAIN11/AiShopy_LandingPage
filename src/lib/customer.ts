@@ -152,6 +152,7 @@ export async function createCartOrder(
     paymentProofUrl?: string
     notes?: string
     conversationId?: number | null
+    fulfillmentType?: 'courier' | 'local_delivery' | 'pickup'
   },
 ): Promise<OrderCreateResponse> {
   const response = await fetch(`${AISHOPY_API_URL}/api/public/orders`, {
@@ -171,6 +172,7 @@ export async function createCartOrder(
       payment_method: payload.paymentMethod,
       ...(payload.paymentProofUrl ? { payment_proof_url: payload.paymentProofUrl } : {}),
       shipping_address: payload.shippingAddress,
+      ...(payload.fulfillmentType ? { fulfillment_type: payload.fulfillmentType } : {}),
       notes: payload.notes ?? '',
       ...(payload.conversationId ? { conversation_id: payload.conversationId } : {}),
     }),

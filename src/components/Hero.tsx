@@ -1,108 +1,135 @@
 'use client'
 
-import { motion, useReducedMotion } from 'framer-motion'
-import AppPreviewShowcase from '@/components/AppPreviewShowcase'
-import AppStoreBadges from '@/components/AppStoreBadges'
-import FadeIn from '@/components/motion/FadeIn'
-import MetaTechProviderBadge from '@/components/MetaTechProviderBadge'
-import StoreUrlHighlight from '@/components/StoreUrlHighlight'
-import { smoothEase } from '@/lib/motion'
+import { useEffect, useState } from 'react'
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
+import { EASE, Phone } from '@/components/landing/ui'
+
+const HERO_CHATS = [
+  { channel: 'WhatsApp', text: 'Do you have this in black?' },
+  { channel: 'Instagram', text: 'Is the check shirt in stock?' },
+] as const
 
 export default function Hero() {
-  const reduceMotion = useReducedMotion()
+  const reduce = useReducedMotion()
+  const [chat, setChat] = useState(0)
+
+  useEffect(() => {
+    if (reduce) return
+    const id = window.setInterval(() => setChat((i) => (i + 1) % HERO_CHATS.length), 3200)
+    return () => window.clearInterval(id)
+  }, [reduce])
+
+  const rise = (delay: number, y = 20) =>
+    reduce
+      ? {}
+      : {
+          initial: { opacity: 0, y },
+          animate: { opacity: 1, y: 0 },
+          transition: { duration: 0.85, delay, ease: EASE },
+        }
 
   return (
-    <section className="relative overflow-hidden pt-36 pb-20 md:pt-44 md:pb-28">
-      <div className="absolute inset-0 -z-10 bg-gradient-to-b from-green-50/80 to-white" />
-      <motion.div
-        className="absolute -top-24 right-0 -z-10 h-96 w-96 rounded-full bg-brand-green/10 blur-3xl"
-        animate={reduceMotion ? undefined : { scale: [1, 1.08, 1], opacity: [0.5, 0.7, 0.5] }}
-        transition={{ duration: 8, repeat: Infinity, ease: 'easeInOut' }}
-      />
-      <motion.div
-        className="absolute -bottom-24 left-0 -z-10 h-72 w-72 rounded-full bg-emerald-100 blur-3xl"
-        animate={reduceMotion ? undefined : { scale: [1, 1.12, 1], opacity: [0.4, 0.6, 0.4] }}
-        transition={{ duration: 10, repeat: Infinity, ease: 'easeInOut', delay: 1 }}
-      />
+    <section className="overflow-hidden bg-white pb-0 pt-[100px] md:pt-[132px]">
+      <div className="mx-auto max-w-[1120px] px-5 text-center md:px-6">
+        <motion.div {...rise(0, 10)} className="mb-6 inline-flex">
+          <span className="inline-flex items-center gap-2 rounded-full border border-[#e6e9ee] bg-white px-4 py-2 text-sm font-medium text-[#16191e] shadow-[0_2px_8px_rgba(22,25,30,0.05)]">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#2db84c" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              <path d="M12 3l7.5 2.6v6.2c0 4.5-3 7.8-7.5 9.2-4.5-1.4-7.5-4.7-7.5-9.2V5.6z" />
+              <path d="M8.7 12l2.3 2.3 4.4-4.6" />
+            </svg>
+            Official Meta Tech Provider
+          </span>
+        </motion.div>
 
-      <div className="mx-auto max-w-6xl px-4 sm:px-6">
-        <div className="grid items-center gap-12 lg:grid-cols-2">
-          <div className="min-w-0 text-center lg:text-left">
-            <FadeIn direction="down" view={false} delay={0.1}>
-              <div className="mb-8 flex flex-wrap items-center justify-center gap-2 lg:justify-start">
-                <div className="inline-flex items-center gap-2 rounded-full border border-green-200 bg-green-50 px-4 py-1.5 text-sm font-medium text-brand-green">
-                  <span className="h-2 w-2 animate-pulse rounded-full bg-brand-green" />
-                  AI-Powered Social Commerce
-                </div>
-                <MetaTechProviderBadge variant="chip" />
-              </div>
-            </FadeIn>
+        <motion.h1
+          {...rise(0.08)}
+          className="mx-auto max-w-3xl text-balance text-[40px] font-semibold leading-[1.06] tracking-[-0.03em] text-[#16191e] md:text-[60px]"
+        >
+          Turn WhatsApp and Instagram chats into sales.
+        </motion.h1>
 
-            <FadeIn direction="up" view={false} delay={0.2}>
-              <h1 className="text-balance break-words text-4xl font-extrabold leading-tight tracking-tight md:text-5xl lg:text-6xl">
-                Turn WhatsApp &amp; Instagram{' '}
-                <span className="text-gradient">Chats Into Sales</span>
-              </h1>
-            </FadeIn>
+        <motion.p {...rise(0.16)} className="mx-auto mt-5 max-w-[640px] text-balance text-[17px] text-[#667080] md:text-[19px]">
+          AI replies on both apps, shares your products and takes the order.
+        </motion.p>
 
-            <FadeIn direction="up" view={false} delay={0.35}>
-              <p className="mt-6 text-lg text-gray-600 md:text-xl">
-                AiShopy helps businesses sell products through WhatsApp and Instagram with an
-                AI-powered sales assistant, online storefront, inventory management, and order
-                tracking — all in one place.
-              </p>
-            </FadeIn>
+        <motion.div {...rise(0.24)} className="mx-auto mt-8 flex max-w-sm flex-col gap-3 sm:max-w-none sm:flex-row sm:justify-center">
+          <a
+            href="#get-started"
+            className="inline-flex h-[52px] items-center justify-center rounded-full bg-[#16191e] px-7 text-base font-semibold text-white transition-transform duration-200 hover:scale-[1.03] active:scale-[0.98]"
+          >
+            Get the app
+          </a>
+          <a
+            href="#demo"
+            className="inline-flex h-[52px] items-center justify-center gap-2.5 rounded-full bg-white px-7 text-base font-semibold text-[#16191e] shadow-[inset_0_0_0_1px_#d5dae1] transition-colors duration-200 hover:bg-[#f6f8fa]"
+          >
+            <svg width="13" height="14" viewBox="0 0 13 14" aria-hidden>
+              <path d="M1 1l11 6-11 6z" fill="#16191e" />
+            </svg>
+            Watch demo
+          </a>
+        </motion.div>
 
-            <FadeIn direction="up" view={false} delay={0.45}>
-              <p className="mt-4 font-medium text-gray-800">
-                Create your store. Connect WhatsApp. Start selling.
-              </p>
-              <div className="mt-5 flex justify-center lg:justify-start">
-                <StoreUrlHighlight size="lg" />
-              </div>
-              <div className="mt-6 flex justify-center lg:justify-start">
-                <AppStoreBadges size="sm" />
-              </div>
-            </FadeIn>
+        <div className="relative mx-auto mt-12 h-[430px] max-w-[760px] md:mt-16 md:h-[470px]">
+          <motion.div
+            className="absolute left-1/2 top-0 -translate-x-1/2"
+            initial={reduce ? false : { opacity: 0, y: 80 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 1.05, delay: 0.28, ease: EASE }}
+          >
+            <Phone
+              src="/landing/app-screens/dashboard.png"
+              alt="AiShopy dashboard with products, orders, chats and sales"
+              className="w-[264px] md:w-[290px]"
+              priority
+            />
+          </motion.div>
 
-            <FadeIn direction="up" view={false} delay={0.6} className="mt-10 hidden lg:block">
-              <motion.div
-                className="rounded-2xl border border-gray-200 bg-white p-6 shadow-xl shadow-gray-100"
-                animate={reduceMotion ? undefined : { y: [0, -6, 0] }}
-                transition={{ duration: 4, repeat: Infinity, ease: 'easeInOut' }}
-              >
-                <div className="flex items-start gap-4 text-left">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-green-100 text-lg">
-                    💬
-                  </div>
-                  <div className="flex-1 space-y-3">
-                    <motion.div
-                      className="rounded-2xl rounded-tl-sm bg-gray-100 px-4 py-3 text-sm text-gray-700"
-                      initial={{ opacity: 0, x: -12 }}
-                      animate={{ opacity: 1, x: 0 }}
-                      transition={{ delay: 0.9, duration: 0.5, ease: smoothEase }}
-                    >
-                      Do you have black shirts under ₹1000?
-                    </motion.div>
-                    <motion.div
-                      className="ml-auto max-w-[85%] rounded-2xl rounded-tr-sm bg-brand-green px-4 py-3 text-sm text-white"
-                      initial={{ opacity: 0, x: 12 }}
-                      animate={{ opacity: 1, x: 0 }}
-                      transition={{ delay: 1.3, duration: 0.5, ease: smoothEase }}
-                    >
-                      Yes! Here are 3 options from your catalog — tap to view &amp; buy →
-                    </motion.div>
-                  </div>
-                </div>
-              </motion.div>
-            </FadeIn>
-          </div>
+          <motion.div
+            className="absolute left-0 top-[150px] hidden md:block"
+            initial={reduce ? false : { opacity: 0, x: -24 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ duration: 0.7, delay: 0.9, ease: EASE }}
+          >
+            <motion.div
+              className="min-w-[230px] rounded-2xl rounded-bl-md bg-white px-5 py-3.5 text-left text-[15px] text-[#16191e] shadow-[0_12px_30px_-10px_rgba(22,25,30,0.18)] ring-1 ring-black/5"
+              animate={reduce ? undefined : { y: [0, -8, 0] }}
+              transition={{ duration: 6.5, repeat: Infinity, ease: 'easeInOut' }}
+            >
+              <AnimatePresence mode="wait" initial={false}>
+                <motion.div
+                  key={HERO_CHATS[chat].channel}
+                  initial={reduce ? false : { opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={reduce ? undefined : { opacity: 0, y: -8 }}
+                  transition={{ duration: 0.35, ease: EASE }}
+                >
+                  <p className="text-[12px] font-semibold text-[#667080]">{HERO_CHATS[chat].channel}</p>
+                  <p className="mt-0.5">{HERO_CHATS[chat].text}</p>
+                </motion.div>
+              </AnimatePresence>
+            </motion.div>
+          </motion.div>
 
-          <FadeIn direction="right" view={false} delay={0.5} className="min-w-0 lg:pl-4">
-            <div id="get-started">
-              <AppPreviewShowcase />
-            </div>
-          </FadeIn>
+          <motion.div
+            className="absolute right-0 top-[230px] hidden md:block"
+            initial={reduce ? false : { opacity: 0, x: 24 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ duration: 0.7, delay: 1.2, ease: EASE }}
+          >
+            <motion.div
+              className="flex items-center gap-2 rounded-2xl rounded-br-md bg-white px-5 py-3.5 text-[15px] font-medium text-[#16191e] shadow-[0_12px_30px_-10px_rgba(22,25,30,0.18)] ring-1 ring-black/5"
+              animate={reduce ? undefined : { y: [0, 8, 0] }}
+              transition={{ duration: 7.2, repeat: Infinity, ease: 'easeInOut', delay: 0.4 }}
+            >
+              <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#15803d]">
+                <svg width="11" height="11" viewBox="0 0 16 16" fill="none" aria-hidden>
+                  <path d="M3 8.5l3.2 3.2L13 4.8" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </span>
+              New order ₹499
+            </motion.div>
+          </motion.div>
         </div>
       </div>
     </section>
