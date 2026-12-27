@@ -1,32 +1,25 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
+import OrderWhatsAppButton from '@/components/store/OrderWhatsAppButton'
 
 type OrderSuccessCelebrationProps = {
-  orderId?: string
+  orderNumber?: string
   storeName: string
+  customerWhatsapp?: string | null
 }
 
 const CONFETTI_COLORS = ['#22c55e', '#16a34a', '#facc15', '#f97316', '#3b82f6', '#ec4899', '#a855f7']
 
-// How long to celebrate before sending the shopper back to the products page.
-const REDIRECT_DELAY_MS = 5000
-
 export default function OrderSuccessCelebration({
-  orderId,
+  orderNumber,
   storeName,
+  customerWhatsapp,
 }: OrderSuccessCelebrationProps) {
-  const router = useRouter()
   const reduceMotion = useReducedMotion()
   const [open, setOpen] = useState(true)
-
-  useEffect(() => {
-    const timer = window.setTimeout(() => router.push('/'), REDIRECT_DELAY_MS)
-    return () => window.clearTimeout(timer)
-  }, [router])
 
   const confetti = useMemo(
     () =>
@@ -105,20 +98,25 @@ export default function OrderSuccessCelebration({
               🎉
             </motion.div>
 
-            <h2 className="mt-5 text-2xl font-bold text-store-text">Order Placed!</h2>
+            <h2 className="mt-5 text-2xl font-bold text-gray-900">Order Placed!</h2>
             <p className="mt-2 text-sm text-gray-600">
-              {orderId ? (
+              {orderNumber ? (
                 <>
-                  Your order <span className="font-semibold text-store-text">#{orderId}</span> has
+                  Your order <span className="font-semibold text-gray-900">{orderNumber}</span> has
                   been confirmed with {storeName}.
                 </>
               ) : (
                 <>Your order has been confirmed with {storeName}.</>
               )}{' '}
-              They&apos;ll reach out to you shortly. 🛍️
+              They&apos;ll reach out to you shortly.
             </p>
 
             <div className="mt-7 flex flex-col gap-2">
+              <OrderWhatsAppButton
+                customerWhatsapp={customerWhatsapp}
+                orderNumber={orderNumber}
+                className="w-full"
+              />
               <Link
                 href="/"
                 className="w-full rounded-full bg-store-primary px-6 py-3 text-sm font-semibold text-white transition hover:bg-store-primary-hover"
@@ -128,13 +126,11 @@ export default function OrderSuccessCelebration({
               <button
                 type="button"
                 onClick={() => setOpen(false)}
-                className="w-full rounded-full px-6 py-2.5 text-sm font-medium text-gray-500 transition hover:text-store-text"
+                className="w-full rounded-full px-6 py-2.5 text-sm font-medium text-gray-500 transition hover:text-gray-900"
               >
                 View order details
               </button>
             </div>
-
-            <p className="mt-4 text-xs text-gray-400">Taking you back to the store…</p>
           </motion.div>
         </motion.div>
       ) : null}

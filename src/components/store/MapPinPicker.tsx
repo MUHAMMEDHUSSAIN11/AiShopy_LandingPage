@@ -1,22 +1,52 @@
 'use client'
 
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import type { Circle, Map as LeafletMap, Marker } from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 
 type Props = {
   lat: number | null
   lng: number | null
   onChange: (lat: number, lng: number) => void
+  radiusKm?: number | null
+  areaLat?: number | null
+  areaLng?: number | null
 }
 
 const DEFAULT_CENTER: [number, number] = [10.8505, 76.2711]
+const PIN_HTML =
+  '<svg width="28" height="40" viewBox="0 0 28 40" aria-hidden="true"><path d="M14 1.5C7.1 1.5 1.5 7.1 1.5 14c0 9.4 12.5 24 12.5 24s12.5-14.6 12.5-24C26.5 7.1 20.9 1.5 14 1.5z" fill="#E11D48" stroke="#fff" stroke-width="2"/><circle cx="14" cy="14" r="4.5" fill="#fff"/></svg>'
 
-export function MapPinPicker({ lat, lng, onChange }: Props) {
+function locationErrorMessage(code: number | undefined): string {
+  if (code === 1) return 'Location permission is off. Tap the map to drop a pin.'
+  return 'Could not find your location. Tap the map to drop a pin.'
+}
+
+export function MapPinPicker({
+  lat,
+  lng,
+  onChange,
+  radiusKm = null,
+  areaLat = null,
+  areaLng = null,
+}: Props) {
   const containerRef = useRef<HTMLDivElement>(null)
-  const mapRef = useRef<{ remove: () => void } | null>(null)
-  const markerRef = useRef<{ setLatLng: (value: [number, number]) => void } | null>(null)
+  const mapRef = useRef<LeafletMap | null>(null)
+  const markerRef = useRef<Marker | null>(null)
+  const circleRef = useRef<Circle | null>(null)
+  const leafletRef = useRef<typeof import('leaflet') | null>(null)
   const onChangeRef = useRef(onChange)
+  const [ready, setReady] = useState(false)
+  const [locating, setLocating] = useState(false)
+  const [locationError, setLocationError] = useState<string | null>(null)
   onChangeRef.current = onChange
+
+  const pinLat = lat
+  const pinLng = lng
+  const circleLat = areaLat ?? lat
+  const circleLng = areaLng ?? lng
+  const showCircle =
+    radiusKm != null && radiusKm > 0 && circleLat != null && circleLng != null
 
   useEffect(() => {
     let cancelled = false
@@ -24,62 +54,166 @@ export function MapPinPicker({ lat, lng, onChange }: Props) {
 
     void import('leaflet').then((L) => {
       if (cancelled || !containerRef.current) return
-      const start: [number, number] = lat != null && lng != null ? [lat, lng] : DEFAULT_CENTER
-      const map = L.map(containerRef.current).setView(start, lat != null ? 15 : 7)
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      leafletRef.current = L
+      const start: [number, number] =
+        pinLat != null && pinLng != null
+          ? [pinLat, pinLng]
+          : circleLat != null && circleLng != null
+            ? [circleLat, circleLng]
+            : DEFAULT_CENTER
+      const map = L.map(containerRef.current, { zoomControl: true }).setView(
+        start,
+        pinLat != null || circleLat != null ? 13 : 7,
+      )
+      const tiles = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
         attribution: '&copy; OpenStreetMap',
       }).addTo(map)
-      const marker = L.marker(start, {
+      tiles.on('load', () => {
+        if (!cancelled) setReady(true)
+      })
+      map.on('click', (event: { latlng: { lat: number; lng: number } }) => {
+        onChangeRef.current(event.latlng.lat, event.latlng.lng)
+      })
+      mapRef.current = map
+      const resize = () => map.invalidateSize()
+      const observer = new ResizeObserver(resize)
+      observer.observe(containerRef.current)
+      requestAnimationFrame(resize)
+      window.setTimeout(resize, 80)
+      window.setTimeout(() => {
+        if (!cancelled) setReady(true)
+      }, 1200)
+      ;(map as LeafletMap & { __resizeObserver?: ResizeObserver }).__resizeObserver = observer
+    })
+
+    return () => {
+      cancelled = true
+      const map = mapRef.current as (LeafletMap & { __resizeObserver?: ResizeObserver }) | null
+      map?.__resizeObserver?.disconnect()
+      map?.remove()
+      mapRef.current = null
+      markerRef.current = null
+      circleRef.current = null
+      leafletRef.current = null
+    }
+    // Recreate only on mount; later pin and radius updates run below.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  useEffect(() => {
+    const L = leafletRef.current
+    const map = mapRef.current
+    if (!L || !map || !ready) return
+
+    if (pinLat == null || pinLng == null) {
+      if (markerRef.current) {
+        markerRef.current.remove()
+        markerRef.current = null
+      }
+      return
+    }
+
+    if (!markerRef.current) {
+      const marker = L.marker([pinLat, pinLng], {
         draggable: true,
         icon: L.divIcon({
-          className: '',
-          html: '<div style="width:16px;height:16px;border-radius:999px;background:#111;border:2px solid #fff"></div>',
-          iconSize: [16, 16],
-          iconAnchor: [8, 8],
+          className: 'map-pin-marker',
+          html: PIN_HTML,
+          iconSize: [28, 40],
+          iconAnchor: [14, 40],
         }),
       }).addTo(map)
       marker.on('dragend', () => {
         const point = marker.getLatLng()
         onChangeRef.current(point.lat, point.lng)
       })
-      map.on('click', (event: { latlng: { lat: number; lng: number } }) => {
-        marker.setLatLng([event.latlng.lat, event.latlng.lng])
-        onChangeRef.current(event.latlng.lat, event.latlng.lng)
-      })
-      mapRef.current = map
       markerRef.current = marker
-      setTimeout(() => map.invalidateSize(), 50)
-    })
-
-    return () => {
-      cancelled = true
-      mapRef.current?.remove()
-      mapRef.current = null
-      markerRef.current = null
+    } else {
+      markerRef.current.setLatLng([pinLat, pinLng])
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+
+    if (showCircle) {
+      map.panTo([pinLat, pinLng])
+    } else {
+      map.setView([pinLat, pinLng], Math.max(map.getZoom(), 15))
+    }
+  }, [pinLat, pinLng, ready, showCircle])
 
   useEffect(() => {
-    if (lat == null || lng == null || !markerRef.current) return
-    markerRef.current.setLatLng([lat, lng])
-  }, [lat, lng])
+    const L = leafletRef.current
+    const map = mapRef.current
+    if (!L || !map || !ready) return
+
+    if (!showCircle || circleLat == null || circleLng == null || radiusKm == null) {
+      circleRef.current?.remove()
+      circleRef.current = null
+      return
+    }
+
+    if (!circleRef.current) {
+      circleRef.current = L.circle([circleLat, circleLng], {
+        radius: radiusKm * 1000,
+        color: '#3B82F6',
+        weight: 2,
+        fillColor: '#3B82F6',
+        fillOpacity: 0.16,
+      }).addTo(map)
+    } else {
+      circleRef.current.setLatLng([circleLat, circleLng])
+      circleRef.current.setRadius(radiusKm * 1000)
+    }
+    map.fitBounds(circleRef.current.getBounds(), { padding: [18, 18] })
+  }, [circleLat, circleLng, radiusKm, ready, showCircle])
+
+  const useCurrentLocation = () => {
+    if (!navigator.geolocation) {
+      setLocationError('Location is not available in this browser.')
+      return
+    }
+    setLocating(true)
+    setLocationError(null)
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        setLocating(false)
+        onChange(position.coords.latitude, position.coords.longitude)
+      },
+      (error) => {
+        setLocating(false)
+        setLocationError(locationErrorMessage(error.code))
+      },
+      { enableHighAccuracy: true, timeout: 10000 },
+    )
+  }
 
   return (
     <div className="space-y-2">
-      <div ref={containerRef} className="h-56 overflow-hidden rounded-xl border border-store-border" />
+      <style>{`.map-pin-marker{background:transparent;border:none}`}</style>
+      <div className="relative overflow-hidden rounded-xl border border-store-border bg-store-bg">
+        <div ref={containerRef} className="h-80 w-full" />
+        {!ready ? (
+          <div className="absolute inset-0 z-[500] flex flex-col items-center justify-center gap-2 bg-white/80">
+            <span className="h-6 w-6 animate-spin rounded-full border-2 border-store-border border-t-store-primary" />
+            <p className="text-sm font-medium text-store-text">Loading map…</p>
+          </div>
+        ) : null}
+      </div>
       <button
         type="button"
-        className="text-sm font-medium text-store-primary"
-        onClick={() => {
-          if (!navigator.geolocation) return
-          navigator.geolocation.getCurrentPosition((position) => {
-            onChange(position.coords.latitude, position.coords.longitude)
-          })
-        }}
+        onClick={useCurrentLocation}
+        disabled={locating}
+        className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-store-border px-3 text-sm font-semibold text-store-text disabled:opacity-60"
       >
-        Use current location
+        {locating ? (
+          <span className="h-4 w-4 animate-spin rounded-full border-2 border-store-border border-t-store-primary" />
+        ) : null}
+        {locating ? 'Finding location…' : 'Use current location'}
       </button>
+      {locationError ? <p className="text-sm font-medium text-red-600">{locationError}</p> : null}
+      {lat != null && lng != null ? (
+        <p className="text-sm text-store-muted">Pin set. Drag it or tap the map to move it.</p>
+      ) : (
+        <p className="text-sm text-store-muted">Tap the map to drop a pin.</p>
+      )}
     </div>
   )
 }

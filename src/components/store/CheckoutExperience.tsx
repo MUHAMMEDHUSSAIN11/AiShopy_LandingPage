@@ -27,8 +27,11 @@ import {
   type CheckoutFormData,
 } from '@/lib/checkout-schema'
 import { MapPinPicker } from '@/components/store/MapPinPicker'
+import { useCheckoutTotals } from '@/contexts/CheckoutTotalsContext'
 import { readChatConversationId } from '@/lib/chat-attribution'
+import { saveOrderSuccessSession } from '@/lib/order-success-session'
 import { formatPrice } from '@/lib/format'
+import { haversineKm, localDeliveryFeeAmount } from '@/lib/geo'
 import { getTemplateId, getThemeStyle, getThemeSurface } from '@/lib/store-theme'
 import { buildUpiAppLinks } from '@/lib/upi-pay-link'
 import UpiAppPills from '@/components/store/UpiAppPills'
@@ -239,7 +242,12 @@ export default function CheckoutExperience({
   const [phoneError, setPhoneError] = useState('')
   const [form, setForm] = useState<CheckoutFormData>(emptyForm)
   const extraFulfillment = Boolean(store.pickupEnabled || store.localDeliveryEnabled)
-  const [fulfillmentMode, setFulfillmentMode] = useState<'courier' | 'pickup' | 'local_delivery'>('courier')
+  const deliveryMode: 'courier' | 'local_delivery' = store.localDeliveryEnabled
+    ? 'local_delivery'
+    : 'courier'
+  const [fulfillmentMode, setFulfillmentMode] = useState<'courier' | 'pickup' | 'local_delivery'>(
+    deliveryMode,
+  )
   const [landmark, setLandmark] = useState('')
   const [whatsappNumber, setWhatsappNumber] = useState('')
   const [pinLat, setPinLat] = useState<number | null>(null)
@@ -322,7 +330,25 @@ export default function CheckoutExperience({
   })
 
   const isUpi = paymentMethod === 'upi'
-  const totalPrice = items.reduce((sum, item) => sum + item.price * item.quantity, 0)
+  const itemsTotal = items.reduce((sum, item) => sum + item.price * item.quantity, 0)
+  const showDeliveryFee = fulfillmentMode === 'local_delivery'
+  const deliveryFee = showDeliveryFee
+    ? localDeliveryFeeAmount(store.localDeliveryFee, store.localFreeDeliveryAbove, itemsTotal)
+    : 0
+  const totalPrice = itemsTotal + deliveryFee
+  const distanceKm =
+    fulfillmentMode === 'local_delivery' &&
+    pinLat != null &&
+    pinLng != null &&
+    store.storeLat != null &&
+    store.storeLng != null
+      ? haversineKm(store.storeLat, store.storeLng, pinLat, pinLng)
+      : null
+  const outsideRadius =
+    distanceKm != null &&
+    store.localDeliveryRadiusKm != null &&
+    distanceKm > store.localDeliveryRadiusKm
+  const setCheckoutTotals = useCheckoutTotals()?.setTotals
   const upiAppLinks = useMemo(() => {
     if (!isUpi || !upiDetails?.vpa) return []
     return buildUpiAppLinks({
@@ -332,6 +358,15 @@ export default function CheckoutExperience({
       note: store.name,
     })
   }, [isUpi, store.name, totalPrice, upiDetails])
+
+  useEffect(() => {
+    setCheckoutTotals?.({
+      itemsTotal,
+      deliveryFee,
+      payableTotal: totalPrice,
+      showDeliveryFee,
+    })
+  }, [deliveryFee, itemsTotal, setCheckoutTotals, showDeliveryFee, totalPrice])
 
   useEffect(() => {
     setPortalReady(true)
@@ -509,7 +544,7 @@ export default function CheckoutExperience({
         lng: pinLng ?? undefined,
       })
       if (!result.success) {
-        setSubmitError(result.error.errors[0]?.message ?? 'Enter local delivery details.')
+        setSubmitError(result.error.errors[0]?.message ?? 'Enter delivery details.')
         return
       }
       shippingAddress = {
@@ -524,6 +559,10 @@ export default function CheckoutExperience({
         district: '',
         state: '',
         postcode: '',
+      }
+      if (outsideRadius) {
+        setSubmitError('This location is outside the delivery area.')
+        return
       }
     } else {
       const result = checkoutSchema.safeParse(form)
@@ -566,7 +605,7 @@ export default function CheckoutExperience({
     setProcessingLabel('Creating order…')
     try {
       if (previewMode) {
-        finishWithSuccess('DEMO-001')
+        finishWithSuccess({ orderNumber: 'DEMO-001' })
         return
       }
 
@@ -613,7 +652,11 @@ export default function CheckoutExperience({
         return
       }
 
-      finishWithSuccess(response.orderId)
+      finishWithSuccess({
+        orderId: response.orderId,
+        orderNumber: response.orderNumber ?? response.orderId,
+        checkoutToken: response.checkoutToken,
+      })
     } catch (error) {
       setSubmitError(
         error instanceof Error ? error.message : 'Failed to place your order. Please try again.',
@@ -623,10 +666,21 @@ export default function CheckoutExperience({
     }
   }
 
-  const finishWithSuccess = (orderId: string) => {
+  const finishWithSuccess = (order: {
+    orderId?: string
+    orderNumber: string
+    checkoutToken?: string
+  }) => {
+    if (order.orderId && order.checkoutToken) {
+      saveOrderSuccessSession(store.slug, {
+        orderId: order.orderId,
+        checkoutToken: order.checkoutToken,
+        orderNumber: order.orderNumber,
+      })
+    }
     setRedirecting(true)
     onOrderPlaced?.()
-    router.push(getHref(`/order/success?orderId=${encodeURIComponent(orderId)}`))
+    router.push(getHref(`/order/success?orderNumber=${encodeURIComponent(order.orderNumber)}`))
   }
 
   const startRazorpayCheckout = async (order: OrderCreateResponse) => {
@@ -694,7 +748,11 @@ export default function CheckoutExperience({
         throw new Error('We could not confirm your payment. Please contact support.')
       }
 
-      finishWithSuccess(order.orderId)
+      finishWithSuccess({
+        orderId: order.orderId,
+        orderNumber: order.orderNumber ?? order.orderId,
+        checkoutToken: order.checkoutToken,
+      })
     } catch (error) {
       setSubmitError(
         error instanceof Error
@@ -706,7 +764,9 @@ export default function CheckoutExperience({
     }
   }
 
-  const showInlineOrderSummary = layout !== 'boutique' && layout !== 'modern'
+  const checkoutTotals = useCheckoutTotals()
+  const showInlineOrderSummary =
+    layout !== 'boutique' && layout !== 'modern' ? true : !checkoutTotals
   const themeStyle = getThemeStyle(store.themeConfig)
   const themeSurface = getThemeSurface(store.themeConfig)
   const themeTemplate = getTemplateId(store.themeConfig)
@@ -741,9 +801,23 @@ export default function CheckoutExperience({
             </div>
           </div>
         ))}
-        <div className="flex items-center justify-between border-t border-store-border pt-3 font-bold text-store-text">
-          <span>Total</span>
-          <span className="text-store-primary">{formatPrice(totalPrice)}</span>
+        <div className="border-t border-store-border pt-3">
+          {showDeliveryFee ? (
+            <>
+              <div className="flex items-center justify-between text-sm text-store-muted">
+                <span>Items</span>
+                <span>{formatPrice(itemsTotal)}</span>
+              </div>
+              <div className="mt-1 flex items-center justify-between text-sm text-store-muted">
+                <span>Delivery fee</span>
+                <span>{deliveryFee > 0 ? formatPrice(deliveryFee) : 'Free delivery'}</span>
+              </div>
+            </>
+          ) : null}
+          <div className={`flex items-center justify-between font-bold text-store-text ${showDeliveryFee ? 'mt-2' : ''}`}>
+            <span>Total</span>
+            <span className="text-store-primary">{formatPrice(totalPrice)}</span>
+          </div>
         </div>
       </div>
       ) : null}
@@ -788,11 +862,7 @@ export default function CheckoutExperience({
           <div className="flex items-center justify-between gap-3">
             <div className="min-w-0">
               <h2 className="text-lg font-bold text-store-text">
-                {fulfillmentMode === 'pickup'
-                  ? 'Pickup details'
-                  : fulfillmentMode === 'local_delivery'
-                    ? 'Local delivery details'
-                    : 'Delivery details'}
+                {fulfillmentMode === 'pickup' ? 'Pickup details' : 'Delivery details'}
               </h2>
               <p className="mt-1 text-sm text-store-muted">Phone: {form.phone_number}</p>
             </div>
@@ -806,12 +876,12 @@ export default function CheckoutExperience({
           </div>
 
           {extraFulfillment ? (
-            <div className="grid gap-2 sm:grid-cols-3">
+            <div className={`grid gap-2 ${store.pickupEnabled ? 'sm:grid-cols-2' : ''}`}>
               <button
                 type="button"
-                onClick={() => setFulfillmentMode('courier')}
+                onClick={() => setFulfillmentMode(deliveryMode)}
                 className={`rounded-xl border px-3 py-2 text-sm font-semibold ${
-                  fulfillmentMode === 'courier'
+                  fulfillmentMode === deliveryMode
                     ? 'border-store-primary bg-store-primary text-white'
                     : 'border-store-border text-store-text'
                 }`}
@@ -829,19 +899,6 @@ export default function CheckoutExperience({
                   }`}
                 >
                   Pickup
-                </button>
-              ) : null}
-              {store.localDeliveryEnabled ? (
-                <button
-                  type="button"
-                  onClick={() => setFulfillmentMode('local_delivery')}
-                  className={`rounded-xl border px-3 py-2 text-sm font-semibold ${
-                    fulfillmentMode === 'local_delivery'
-                      ? 'border-store-primary bg-store-primary text-white'
-                      : 'border-store-border text-store-text'
-                  }`}
-                >
-                  Local delivery
                 </button>
               ) : null}
             </div>
@@ -930,10 +987,6 @@ export default function CheckoutExperience({
               </>
             ) : null}
 
-            {fulfillmentMode === 'pickup' && store.pickupNote ? (
-              <p className="text-sm text-store-muted">{store.pickupNote}</p>
-            ) : null}
-
             {fulfillmentMode === 'local_delivery' ? (
               <>
                 <CheckoutField
@@ -949,17 +1002,23 @@ export default function CheckoutExperience({
                   value={landmark}
                   onChange={setLandmark}
                 />
-                {store.localDeliveryNote ? (
-                  <p className="text-sm text-store-muted">{store.localDeliveryNote}</p>
-                ) : null}
                 <MapPinPicker
                   lat={pinLat}
                   lng={pinLng}
+                  areaLat={store.storeLat ?? null}
+                  areaLng={store.storeLng ?? null}
+                  radiusKm={store.localDeliveryRadiusKm ?? null}
                   onChange={(lat, lng) => {
                     setPinLat(lat)
                     setPinLng(lng)
                   }}
                 />
+                {distanceKm != null ? (
+                  <p className={`text-sm ${outsideRadius ? 'font-medium text-red-600' : 'text-store-muted'}`}>
+                    {distanceKm.toFixed(1)} km from the shop
+                    {outsideRadius ? '. This location is outside the delivery area.' : ''}
+                  </p>
+                ) : null}
               </>
             ) : null}
           </div>
@@ -1180,7 +1239,7 @@ export default function CheckoutExperience({
 
           <button
             type="submit"
-            disabled={loading || proofUploading || !framesReady}
+            disabled={loading || proofUploading || !framesReady || outsideRadius}
             className={`w-full ${buttonRound} bg-store-primary py-3.5 text-sm font-semibold text-white hover:bg-store-primary-hover disabled:opacity-60`}
           >
             {loading

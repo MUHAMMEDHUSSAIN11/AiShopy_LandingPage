@@ -28,4 +28,6 @@ export type CheckoutTemplateProps = {
 export type OrderSuccessTemplateProps = {
   store: Store
   orderId?: string
+  orderNumber?: string
+  previewMode?: boolean
 }

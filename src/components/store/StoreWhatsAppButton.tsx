@@ -1,21 +1,15 @@
+import { storeChatWhatsAppUrl } from '@/lib/store-whatsapp'
+
 type StoreWhatsAppButtonProps = {
   storeName?: string
   customerWhatsapp?: string | null
-}
-
-function storeWhatsAppChatUrl(number: string | null | undefined, storeName: string): string | null {
-  const digits = (number ?? '').replace(/\D/g, '')
-  if (!/^\d{8,15}$/.test(digits)) return null
-  const name = storeName.trim() || 'this store'
-  const text = `Hi, I am visiting ${name} and would like to know more.`
-  return `https://wa.me/${digits}?text=${encodeURIComponent(text)}`
 }
 
 export default function StoreWhatsAppButton({
   storeName = '',
   customerWhatsapp,
 }: StoreWhatsAppButtonProps) {
-  const href = storeWhatsAppChatUrl(customerWhatsapp, storeName)
+  const href = storeChatWhatsAppUrl(customerWhatsapp, storeName)
   if (!href) return null
 
   const label = storeName.trim()

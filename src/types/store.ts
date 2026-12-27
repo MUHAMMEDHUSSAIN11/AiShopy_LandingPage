@@ -58,10 +58,13 @@ export interface Store {
   /** Digits-only customer chat number from shop policies. Absent when the button should stay hidden. */
   customerWhatsapp?: string
   pickupEnabled?: boolean
-  pickupNote?: string
   localDeliveryEnabled?: boolean
   localDeliveryFee?: number | null
+  localFreeDeliveryAbove?: number | null
   localDeliveryNote?: string
+  localDeliveryRadiusKm?: number | null
+  storeLat?: number | null
+  storeLng?: number | null
 }
 
 export const PAYMENT_METHOD_LABELS: Record<string, string> = {

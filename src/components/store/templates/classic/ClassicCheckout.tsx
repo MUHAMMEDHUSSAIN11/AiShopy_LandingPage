@@ -5,6 +5,7 @@ import BackLink from '@/components/store/BackLink'
 import CartCheckoutForm from '@/components/store/CartCheckoutForm'
 import StoreHeader from '@/components/store/StoreHeader'
 import type { CheckoutTemplateProps } from '@/components/store/templates/types'
+import { CheckoutTotalsProvider } from '@/contexts/CheckoutTotalsContext'
 import { useStoreHref } from '@/contexts/PreviewContext'
 
 export default function ClassicCheckout({ store, previewMode }: CheckoutTemplateProps) {
@@ -24,7 +25,9 @@ export default function ClassicCheckout({ store, previewMode }: CheckoutTemplate
             Edit cart
           </Link>
         </div>
-        <CartCheckoutForm store={store} previewMode={previewMode} layout="classic" />
+        <CheckoutTotalsProvider>
+          <CartCheckoutForm store={store} previewMode={previewMode} layout="classic" />
+        </CheckoutTotalsProvider>
       </main>
     </div>
   )
