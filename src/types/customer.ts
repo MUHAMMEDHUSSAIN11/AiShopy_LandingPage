@@ -54,3 +54,28 @@ export interface RazorpayVerifyResult {
   orderStatus?: string
   orderNumber?: string
 }
+
+export interface PublicOrderItem {
+  id: number
+  quantity: number
+  unit_price: number
+  total_price: number
+  product_name: string
+  variant_name: string | null
+}
+
+export interface PublicOrderDetails {
+  order_id: number
+  order_number: string
+  order_status: string
+  payment_status: string
+  payment_method: string | null
+  fulfillment_type: string | null
+  table_number: string | null
+  promised_by: string | null
+  tracking_number: string | null
+  subtotal: number
+  shipping_fee: number
+  total: number
+  items: PublicOrderItem[]
+}

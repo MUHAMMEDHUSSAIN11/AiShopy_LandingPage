@@ -4,6 +4,7 @@ import type {
   CustomerByPhoneResponse,
   OrderCreateResponse,
   OrderRazorpayDetails,
+  PublicOrderDetails,
   RazorpayVerifyResult,
   ShippingAddress,
 } from '@/types/customer'
@@ -267,5 +268,54 @@ export async function verifyRazorpayPayment(
     paymentStatus,
     orderStatus: typeof data.order_status === 'string' ? data.order_status : undefined,
     orderNumber: typeof data.order_number === 'string' ? data.order_number : undefined,
+  }
+}
+
+export async function fetchPublicOrderDetails(
+  storeSlug: string,
+  orderId: string,
+  checkoutToken: string,
+): Promise<PublicOrderDetails> {
+  const url = new URL(
+    `${AISHOPY_API_URL}/api/public/orders/${encodeURIComponent(orderId)}/status`,
+  )
+  url.searchParams.set('token', checkoutToken)
+
+  const response = await fetch(url.toString(), {
+    headers: { 'X-Store-Slug': storeSlug },
+  })
+  const body = (await response.json().catch(() => null)) as Record<string, unknown> | null
+
+  if (!response.ok || (body && 'error' in body)) {
+    throw new Error(readErrorMessage(body, 'Could not load order details.'))
+  }
+
+  const data = ((body?.data as Record<string, unknown>) ?? body ?? {}) as Record<string, unknown>
+  const items = Array.isArray(data.items) ? data.items : []
+
+  return {
+    order_id: Number(data.order_id) || Number(orderId),
+    order_number: typeof data.order_number === 'string' ? data.order_number : '',
+    order_status: typeof data.order_status === 'string' ? data.order_status : '',
+    payment_status: typeof data.payment_status === 'string' ? data.payment_status : '',
+    payment_method: typeof data.payment_method === 'string' ? data.payment_method : null,
+    fulfillment_type: typeof data.fulfillment_type === 'string' ? data.fulfillment_type : null,
+    table_number: typeof data.table_number === 'string' ? data.table_number : null,
+    promised_by: typeof data.promised_by === 'string' ? data.promised_by : null,
+    tracking_number: typeof data.tracking_number === 'string' ? data.tracking_number : null,
+    subtotal: Number(data.subtotal) || 0,
+    shipping_fee: Number(data.shipping_fee) || 0,
+    total: Number(data.total) || 0,
+    items: items.map((raw, index) => {
+      const item = (raw ?? {}) as Record<string, unknown>
+      return {
+        id: Number(item.id) || index,
+        quantity: Number(item.quantity) || 0,
+        unit_price: Number(item.unit_price) || 0,
+        total_price: Number(item.total_price) || 0,
+        product_name: typeof item.product_name === 'string' ? item.product_name : 'Item',
+        variant_name: typeof item.variant_name === 'string' ? item.variant_name : null,
+      }
+    }),
   }
 }

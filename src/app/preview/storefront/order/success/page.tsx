@@ -3,7 +3,13 @@ import { getTemplatePack } from '@/components/store/templates'
 import { buildPreviewStoreContext } from '@/lib/preview-store'
 
 type PreviewOrderSuccessPageProps = {
-  searchParams: Promise<{ template?: string; primary?: string; mode?: string; orderId?: string }>
+  searchParams: Promise<{
+    template?: string
+    primary?: string
+    mode?: string
+    orderId?: string
+    orderNumber?: string
+  }>
 }
 
 export default async function PreviewOrderSuccessPage({
@@ -15,7 +21,12 @@ export default async function PreviewOrderSuccessPage({
 
   return (
     <PreviewStorefrontShell previewQuery={ctx.query} themeConfig={ctx.themeConfig}>
-      <OrderSuccess store={ctx.store} orderId={sp.orderId ?? 'DEMO-001'} />
+      <OrderSuccess
+        store={ctx.store}
+        orderId={sp.orderId ?? 'DEMO-001'}
+        orderNumber={sp.orderNumber ?? sp.orderId ?? 'DEMO-001'}
+        previewMode
+      />
     </PreviewStorefrontShell>
   )
 }

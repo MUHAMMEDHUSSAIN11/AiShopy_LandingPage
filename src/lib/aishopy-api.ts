@@ -38,10 +38,13 @@ const apiStoreSchema = z
     theme_config: z.unknown().optional(),
     customer_whatsapp: z.string().nullable().optional(),
     pickup_enabled: z.boolean().optional(),
-    pickup_note: z.string().nullable().optional(),
     local_delivery_enabled: z.boolean().optional(),
     local_delivery_fee: z.number().nullable().optional(),
+    local_free_delivery_above: z.number().nullable().optional(),
     local_delivery_note: z.string().nullable().optional(),
+    local_delivery_radius_km: z.number().nullable().optional(),
+    store_lat: z.number().nullable().optional(),
+    store_lng: z.number().nullable().optional(),
   })
   .passthrough()
 
@@ -299,10 +302,13 @@ function mapStore(apiStore: z.infer<typeof apiStoreSchema>, publicUrl?: string |
     publicUrl: origin || undefined,
     customerWhatsapp: mapCustomerWhatsapp(apiStore.customer_whatsapp),
     pickupEnabled: apiStore.pickup_enabled === true,
-    pickupNote: apiStore.pickup_note ?? undefined,
     localDeliveryEnabled: apiStore.local_delivery_enabled === true,
     localDeliveryFee: apiStore.local_delivery_fee ?? null,
+    localFreeDeliveryAbove: apiStore.local_free_delivery_above ?? null,
     localDeliveryNote: apiStore.local_delivery_note ?? undefined,
+    localDeliveryRadiusKm: apiStore.local_delivery_radius_km ?? null,
+    storeLat: apiStore.store_lat ?? null,
+    storeLng: apiStore.store_lng ?? null,
   }
 }
 
@@ -430,7 +436,7 @@ function mapProduct(
     price: basePrice,
     compareAtPrice: mapCompareAtPrice(apiProduct.compare_at_price ?? undefined),
     stock: apiProduct.stock_qty ?? apiProduct.stock ?? apiProduct.quantity ?? 0,
-    trackInventory: apiProduct.track_inventory ?? true,
+    trackInventory: apiProduct.track_inventory ?? false,
     markAsSold: resolveSoldOut(apiProduct),
     markAsNonInventory: apiProduct.mark_as_non_inventory ?? false,
     categoryId,

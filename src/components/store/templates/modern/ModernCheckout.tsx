@@ -2,7 +2,9 @@
 
 import Link from 'next/link'
 import CartCheckoutForm from '@/components/store/CartCheckoutForm'
+import CheckoutOrderTotals from '@/components/store/CheckoutOrderTotals'
 import type { CheckoutTemplateProps } from '@/components/store/templates/types'
+import { CheckoutTotalsProvider } from '@/contexts/CheckoutTotalsContext'
 import { useStoreHref } from '@/contexts/PreviewContext'
 import { useCartStore } from '@/stores/cart-store'
 import { formatPrice } from '@/lib/format'
@@ -13,6 +15,7 @@ export default function ModernCheckout({ store, previewMode }: CheckoutTemplateP
   const totalPrice = useCartStore((state) => state.totalPrice())
 
   return (
+    <CheckoutTotalsProvider>
     <div className="checkout-modern min-h-screen bg-store-bg template-page-enter">
       <div className="border-b border-store-border bg-store-bg-shell">
         <div className="mx-auto max-w-4xl px-4 py-4">
@@ -54,13 +57,14 @@ export default function ModernCheckout({ store, previewMode }: CheckoutTemplateP
                 </li>
               ))}
             </ul>
-            <div className="mt-4 flex justify-between border-t border-store-border pt-3 text-base font-bold text-store-text">
-              <span>Total</span>
-              <span className="text-store-primary">{formatPrice(totalPrice)}</span>
-            </div>
+            <CheckoutOrderTotals
+              fallbackTotal={totalPrice}
+              className="mt-4 border-t border-store-border pt-3 text-base"
+            />
           </div>
         </div>
       </main>
     </div>
+    </CheckoutTotalsProvider>
   )
 }
