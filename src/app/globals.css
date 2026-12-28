@@ -254,6 +254,14 @@
 }
 
 /* ——— Search / filter panel ——— */
+/* Catalog variant picker must stay opaque. The shared glass-panel fill is
+   too sheer for a sheet that sits over product photos. */
+.store-theme[data-surface='dark'] .catalog-variant-sheet {
+  background-color: #111111;
+  border-color: rgba(255, 255, 255, 0.1);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55);
+}
+
 .store-theme[data-surface='dark'] .glass-panel {
   position: relative;
   background-color: var(--glass-bg);

@@ -1,14 +1,18 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import OrderWhatsAppButton from '@/components/store/OrderWhatsAppButton'
+import { fetchPublicOrderDetails } from '@/lib/customer'
+import { readOrderSuccessSession } from '@/lib/order-success-session'
 
 type OrderSuccessCelebrationProps = {
   orderNumber?: string
   storeName: string
+  storeSlug: string
   customerWhatsapp?: string | null
+  previewMode?: boolean
 }
 
 const CONFETTI_COLORS = ['#22c55e', '#16a34a', '#facc15', '#f97316', '#3b82f6', '#ec4899', '#a855f7']
@@ -16,10 +20,32 @@ const CONFETTI_COLORS = ['#22c55e', '#16a34a', '#facc15', '#f97316', '#3b82f6', 
 export default function OrderSuccessCelebration({
   orderNumber,
   storeName,
+  storeSlug,
   customerWhatsapp,
+  previewMode,
 }: OrderSuccessCelebrationProps) {
   const reduceMotion = useReducedMotion()
   const [open, setOpen] = useState(true)
+  const [confirmSent, setConfirmSent] = useState(false)
+
+  useEffect(() => {
+    if (previewMode || !storeSlug) return
+    const session = readOrderSuccessSession(storeSlug)
+    if (!session) return
+
+    let cancelled = false
+    void fetchPublicOrderDetails(storeSlug, session.orderId, session.checkoutToken)
+      .then((details) => {
+        if (!cancelled) setConfirmSent(details.whatsapp_confirm_sent === true)
+      })
+      .catch(() => {
+        if (!cancelled) setConfirmSent(false)
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [previewMode, storeSlug])
 
   const confetti = useMemo(
     () =>
@@ -108,7 +134,9 @@ export default function OrderSuccessCelebration({
               ) : (
                 <>Your order has been confirmed with {storeName}.</>
               )}{' '}
-              They&apos;ll reach out to you shortly.
+              {confirmSent
+                ? 'We sent the confirmation on WhatsApp.'
+                : 'Send this WhatsApp message so the shop can confirm the order.'}
             </p>
 
             <div className="mt-7 flex flex-col gap-2">
@@ -123,13 +151,6 @@ export default function OrderSuccessCelebration({
               >
                 Continue Shopping
               </Link>
-              <button
-                type="button"
-                onClick={() => setOpen(false)}
-                className="w-full rounded-full px-6 py-2.5 text-sm font-medium text-gray-500 transition hover:text-gray-900"
-              >
-                View order details
-              </button>
             </div>
           </motion.div>
         </motion.div>

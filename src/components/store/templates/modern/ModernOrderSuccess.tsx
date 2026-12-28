@@ -14,7 +14,9 @@ export default function ModernOrderSuccess({
       <OrderSuccessCelebration
         orderNumber={orderNumber}
         storeName={store.name}
-        customerWhatsapp={store.customerWhatsapp}
+        storeSlug={store.slug}
+        customerWhatsapp={store.orderWhatsapp ?? store.customerWhatsapp}
+        previewMode={previewMode}
       />
       <main className="mx-auto max-w-2xl px-4 py-10">
         <div className="flex flex-col gap-6 sm:flex-row sm:items-center sm:gap-8">

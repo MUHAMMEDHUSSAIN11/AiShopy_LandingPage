@@ -57,6 +57,8 @@ export interface Store {
   publicUrl?: string
   /** Digits-only customer chat number from shop policies. Absent when the button should stay hidden. */
   customerWhatsapp?: string
+  /** Digits-only number for order confirmation. WABA number when WhatsApp is connected. */
+  orderWhatsapp?: string
   pickupEnabled?: boolean
   localDeliveryEnabled?: boolean
   localDeliveryFee?: number | null

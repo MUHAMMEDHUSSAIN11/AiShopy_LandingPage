@@ -1,6 +1,7 @@
 'use client'
 
 import { useRef, useState } from 'react'
+import { useCatalogVariantPicker } from '@/contexts/CatalogVariantPickerContext'
 import {
   buildCartLineFromProduct,
   getCardPriceLabel,
@@ -19,12 +20,16 @@ import type { Product } from '@/types/product'
  */
 export function useProductCard(storeSlug: string, product: Product) {
   const addItem = useCartStore((state) => state.addItem)
+  const variantPicker = useCatalogVariantPicker()
   const [added, setAdded] = useState(false)
   const isAddingRef = useRef(false)
 
+  const hasVariants = product.variants.length > 0
   const defaultVariantId = getDefaultVariant(product)?.id
   const cartItemId = buildCartItemId(product.id, defaultVariantId)
-  const inCart = useCartStore((state) => state.items.some((line) => line.id === cartItemId))
+  const inCart = useCartStore((state) =>
+    hasVariants ? false : state.items.some((line) => line.id === cartItemId),
+  )
 
   const imageUrl = product.imageUrls[0]
   const soldOut = isProductSoldOut(product)
@@ -34,6 +39,11 @@ export function useProductCard(storeSlug: string, product: Product) {
 
   const handleAddToCart = () => {
     if (outOfStock || isAddingRef.current) return
+
+    if (hasVariants) {
+      variantPicker?.openPicker(product)
+      return
+    }
 
     isAddingRef.current = true
     addItem(storeSlug, buildCartLineFromProduct(product))

@@ -16,7 +16,9 @@ export default function ClassicOrderSuccess({
       <OrderSuccessCelebration
         orderNumber={orderNumber}
         storeName={store.name}
-        customerWhatsapp={store.customerWhatsapp}
+        storeSlug={store.slug}
+        customerWhatsapp={store.orderWhatsapp ?? store.customerWhatsapp}
+        previewMode={previewMode}
       />
       <main className="mx-auto max-w-xl px-4 py-16 sm:px-6">
         <div className="rounded-2xl border border-store-primary/30 bg-store-primary-soft p-8 text-center">

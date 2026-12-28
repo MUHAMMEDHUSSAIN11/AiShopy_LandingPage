@@ -303,6 +303,7 @@ export async function fetchPublicOrderDetails(
     table_number: typeof data.table_number === 'string' ? data.table_number : null,
     promised_by: typeof data.promised_by === 'string' ? data.promised_by : null,
     tracking_number: typeof data.tracking_number === 'string' ? data.tracking_number : null,
+    whatsapp_confirm_sent: data.whatsapp_confirm_sent === true,
     subtotal: Number(data.subtotal) || 0,
     shipping_fee: Number(data.shipping_fee) || 0,
     total: Number(data.total) || 0,

@@ -74,6 +74,7 @@ export interface PublicOrderDetails {
   table_number: string | null
   promised_by: string | null
   tracking_number: string | null
+  whatsapp_confirm_sent?: boolean
   subtotal: number
   shipping_fee: number
   total: number

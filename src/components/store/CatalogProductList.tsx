@@ -4,6 +4,7 @@ import { motion } from 'framer-motion'
 import ProductCardBoutique from '@/components/store/cards/ProductCardBoutique'
 import ProductCardClassic from '@/components/store/cards/ProductCardClassic'
 import ProductCardModern from '@/components/store/cards/ProductCardModern'
+import { CatalogVariantPickerProvider } from '@/contexts/CatalogVariantPickerContext'
 import { useStoreTemplate } from '@/contexts/StoreTemplateContext'
 import type { Product } from '@/types/product'
 import type { StoreTemplateId } from '@/types/store'
@@ -63,18 +64,20 @@ export default function CatalogProductList({
           }
 
   return (
-    <motion.ul
-      key={`${template}-${products.map((p) => p.id).join(',')}`}
-      className={`${GRID_CLASS[template]} list-none p-0 m-0`}
-      variants={container}
-      initial="hidden"
-      animate="show"
-    >
-      {products.map((product) => (
-        <motion.li key={product.id} variants={item} className="template-catalog-item">
-          <Card storeSlug={storeSlug} product={product} publicUrl={publicUrl} />
-        </motion.li>
-      ))}
-    </motion.ul>
+    <CatalogVariantPickerProvider storeSlug={storeSlug}>
+      <motion.ul
+        key={`${template}-${products.map((p) => p.id).join(',')}`}
+        className={`${GRID_CLASS[template]} list-none p-0 m-0`}
+        variants={container}
+        initial="hidden"
+        animate="show"
+      >
+        {products.map((product) => (
+          <motion.li key={product.id} variants={item} className="template-catalog-item">
+            <Card storeSlug={storeSlug} product={product} publicUrl={publicUrl} />
+          </motion.li>
+        ))}
+      </motion.ul>
+    </CatalogVariantPickerProvider>
   )
 }
