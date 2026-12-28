@@ -62,6 +62,7 @@ export interface PublicOrderItem {
   total_price: number
   product_name: string
   variant_name: string | null
+  customer_note: string | null
 }
 
 export interface PublicOrderDetails {
@@ -75,8 +76,13 @@ export interface PublicOrderDetails {
   promised_by: string | null
   tracking_number: string | null
   whatsapp_confirm_sent?: boolean
+  customer_name: string | null
+  customer_phone: string | null
+  currency: string
   subtotal: number
+  discount_amount: number
   shipping_fee: number
+  tax_amount: number
   total: number
   items: PublicOrderItem[]
 }

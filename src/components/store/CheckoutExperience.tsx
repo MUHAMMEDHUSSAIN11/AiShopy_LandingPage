@@ -554,7 +554,7 @@ export default function CheckoutExperience({
         landmark: result.data.landmark,
         lat: result.data.lat,
         lng: result.data.lng,
-        address: result.data.landmark,
+        address: '',
         city: '',
         district: '',
         state: '',

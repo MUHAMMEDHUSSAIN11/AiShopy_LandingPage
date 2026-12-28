@@ -304,8 +304,13 @@ export async function fetchPublicOrderDetails(
     promised_by: typeof data.promised_by === 'string' ? data.promised_by : null,
     tracking_number: typeof data.tracking_number === 'string' ? data.tracking_number : null,
     whatsapp_confirm_sent: data.whatsapp_confirm_sent === true,
+    customer_name: typeof data.customer_name === 'string' ? data.customer_name : null,
+    customer_phone: typeof data.customer_phone === 'string' ? data.customer_phone : null,
+    currency: typeof data.currency === 'string' && data.currency.trim() ? data.currency.trim() : 'INR',
     subtotal: Number(data.subtotal) || 0,
+    discount_amount: Number(data.discount_amount) || 0,
     shipping_fee: Number(data.shipping_fee) || 0,
+    tax_amount: Number(data.tax_amount) || 0,
     total: Number(data.total) || 0,
     items: items.map((raw, index) => {
       const item = (raw ?? {}) as Record<string, unknown>
@@ -316,6 +321,7 @@ export async function fetchPublicOrderDetails(
         total_price: Number(item.total_price) || 0,
         product_name: typeof item.product_name === 'string' ? item.product_name : 'Item',
         variant_name: typeof item.variant_name === 'string' ? item.variant_name : null,
+        customer_note: typeof item.customer_note === 'string' ? item.customer_note : null,
       }
     }),
   }

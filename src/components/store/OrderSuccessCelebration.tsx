@@ -6,6 +6,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import OrderWhatsAppButton from '@/components/store/OrderWhatsAppButton'
 import { fetchPublicOrderDetails } from '@/lib/customer'
 import { readOrderSuccessSession } from '@/lib/order-success-session'
+import type { PublicOrderDetails } from '@/types/customer'
 
 type OrderSuccessCelebrationProps = {
   orderNumber?: string
@@ -27,6 +28,7 @@ export default function OrderSuccessCelebration({
   const reduceMotion = useReducedMotion()
   const [open, setOpen] = useState(true)
   const [confirmSent, setConfirmSent] = useState(false)
+  const [orderDetails, setOrderDetails] = useState<PublicOrderDetails | null>(null)
 
   useEffect(() => {
     if (previewMode || !storeSlug) return
@@ -36,10 +38,16 @@ export default function OrderSuccessCelebration({
     let cancelled = false
     void fetchPublicOrderDetails(storeSlug, session.orderId, session.checkoutToken)
       .then((details) => {
-        if (!cancelled) setConfirmSent(details.whatsapp_confirm_sent === true)
+        if (!cancelled) {
+          setConfirmSent(details.whatsapp_confirm_sent === true)
+          setOrderDetails(details)
+        }
       })
       .catch(() => {
-        if (!cancelled) setConfirmSent(false)
+        if (!cancelled) {
+          setConfirmSent(false)
+          setOrderDetails(null)
+        }
       })
 
     return () => {
@@ -143,6 +151,7 @@ export default function OrderSuccessCelebration({
               <OrderWhatsAppButton
                 customerWhatsapp={customerWhatsapp}
                 orderNumber={orderNumber}
+                orderDetails={orderDetails}
                 className="w-full"
               />
               <Link

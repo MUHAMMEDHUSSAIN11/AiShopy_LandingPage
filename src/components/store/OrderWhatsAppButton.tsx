@@ -1,18 +1,21 @@
 import { storeOrderWhatsAppUrl } from '@/lib/store-whatsapp'
+import type { PublicOrderDetails } from '@/types/customer'
 
 type OrderWhatsAppButtonProps = {
   customerWhatsapp?: string | null
   orderNumber?: string
+  orderDetails?: PublicOrderDetails | null
   className?: string
 }
 
 export default function OrderWhatsAppButton({
   customerWhatsapp,
   orderNumber,
+  orderDetails,
   className = '',
 }: OrderWhatsAppButtonProps) {
   if (!orderNumber) return null
-  const href = storeOrderWhatsAppUrl(customerWhatsapp, orderNumber)
+  const href = storeOrderWhatsAppUrl(customerWhatsapp, orderNumber, orderDetails)
   if (!href) return null
 
   return (
