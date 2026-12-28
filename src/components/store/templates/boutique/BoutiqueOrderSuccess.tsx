@@ -14,7 +14,9 @@ export default function BoutiqueOrderSuccess({
       <OrderSuccessCelebration
         orderNumber={orderNumber}
         storeName={store.name}
-        customerWhatsapp={store.customerWhatsapp}
+        storeSlug={store.slug}
+        customerWhatsapp={store.orderWhatsapp ?? store.customerWhatsapp}
+        previewMode={previewMode}
       />
       <main className="mx-auto max-w-lg">
         <div className="relative overflow-hidden rounded-3xl border border-store-border bg-store-bg shadow-md">

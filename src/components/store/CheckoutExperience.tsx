@@ -998,7 +998,7 @@ export default function CheckoutExperience({
                 />
                 <CheckoutField
                   id="landmark"
-                  label="Landmark near house"
+                  label="Landmark"
                   value={landmark}
                   onChange={setLandmark}
                 />

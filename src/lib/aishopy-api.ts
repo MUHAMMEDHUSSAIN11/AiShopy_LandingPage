@@ -37,6 +37,7 @@ const apiStoreSchema = z
     payment_methods: z.record(apiPaymentMethodSchema).optional(),
     theme_config: z.unknown().optional(),
     customer_whatsapp: z.string().nullable().optional(),
+    order_whatsapp: z.string().nullable().optional(),
     pickup_enabled: z.boolean().optional(),
     local_delivery_enabled: z.boolean().optional(),
     local_delivery_fee: z.number().nullable().optional(),
@@ -301,6 +302,9 @@ function mapStore(apiStore: z.infer<typeof apiStoreSchema>, publicUrl?: string |
     themeConfig: parseThemeConfig(apiStore.theme_config),
     publicUrl: origin || undefined,
     customerWhatsapp: mapCustomerWhatsapp(apiStore.customer_whatsapp),
+    orderWhatsapp:
+      mapCustomerWhatsapp(apiStore.order_whatsapp) ??
+      mapCustomerWhatsapp(apiStore.customer_whatsapp),
     pickupEnabled: apiStore.pickup_enabled === true,
     localDeliveryEnabled: apiStore.local_delivery_enabled === true,
     localDeliveryFee: apiStore.local_delivery_fee ?? null,
